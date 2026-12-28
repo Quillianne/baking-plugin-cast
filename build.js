@@ -1,0 +1,34 @@
+// Puts everything the app loads in `dist`. With `--watch`, does it again at each change.
+import { cp } from "node:fs/promises";
+import { watch } from "node:fs";
+import { build, context } from "esbuild";
+
+const logic = {
+  entryPoints: ["src/main.ts"],
+  outfile: "dist/main.js",
+  bundle: true,
+  platform: "node",
+  format: "esm",
+  target: "node22",
+};
+const panel = {
+  entryPoints: ["src/panel/panel.ts"],
+  outfile: "dist/web/panel.js",
+  bundle: true,
+  format: "esm",
+  target: "es2022",
+  // The app gives pages its own copy of the SDK.
+  alias: { "@bakingcore/sdk": "/sdk.js" },
+  external: ["/sdk.js"],
+};
+const copy = () => cp("web", "dist/web", { recursive: true });
+
+await copy();
+if (process.argv.includes("--watch")) {
+  for (const options of [logic, panel]) {
+    await (await context({ ...options, logLevel: "info" })).watch();
+  }
+  watch("web", () => void copy().catch(console.error));
+} else {
+  await Promise.all([build(logic), build(panel)]);
+}

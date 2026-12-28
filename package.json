@@ -1,0 +1,25 @@
+{
+  "name": "baking-plugin-cast",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Camera, pause, HUD and replay controls for Rocket League casters",
+  "license": "GPL-3.0-or-later",
+  "author": "Quillianne",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "node build.js",
+    "check": "tsc",
+    "test": "node --test \"test/*.test.ts\""
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  },
+  "dependencies": {
+    "@bakingcore/sdk": "file:vendor/bakingcore-sdk-0.1.0.tgz"
+  }
+}
