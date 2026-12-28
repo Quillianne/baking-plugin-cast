@@ -1,0 +1,203 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, test } from "node:test";
+import { setImmediate, setTimeout } from "node:timers/promises";
+import type { Command, GameEvent, Match } from "@bakingcore/sdk";
+import { Cast } from "../src/cast.ts";
+import type { Settings } from "../src/contract.ts";
+import { replayBytes } from "./replay-bytes.ts";
+
+const folder = await mkdtemp(join(tmpdir(), "cast-"));
+after(() => rm(folder, { recursive: true }));
+
+function match(changes: Partial<Match> = {}): Match {
+  const player = (shortcut: number, team: number) => ({ shortcut, team, name: `P${shortcut}` });
+  return {
+    key: "a",
+    perspective: "spectator",
+    joinedInProgress: false,
+    savedReplay: null,
+    replayPosition: null,
+    players: [player(1, 0), player(5, 1)],
+    ...changes,
+  } as Match;
+}
+
+function replay(seconds: number, fileName = "unknown"): Match {
+  return match({
+    perspective: "unknown",
+    savedReplay: { fileName, date: "" },
+    replayPosition: { seconds, frame: Math.round(seconds * 30) },
+  });
+}
+
+function goal(name: string | null): GameEvent {
+  const scorer = name === null ? null : { shortcut: 1, name, team: 0 };
+  return {
+    type: "goalReplayed",
+    inReplay: true,
+    data: { scorer, speed: name === null ? 0 : 90 },
+  } as GameEvent;
+}
+
+function start(settings: Partial<Settings> = {}) {
+  const sent: Command[] = [];
+  const changes: string[] = [];
+  const cast = new Cast(
+    {
+      send: async (command) => void sent.push(command),
+      changed: (what) => changes.push(what),
+      warn: (message) => assert.fail(message),
+      folders: [folder],
+    },
+    settings,
+  );
+  const show = (open: Match | null) => cast.update({ connection: "connected", match: open });
+  return { cast, sent, changes, show };
+}
+
+test("a player cannot move the camera, and is told why", async () => {
+  const { cast, sent, show } = start({ hideHud: true });
+  await assert.rejects(cast.followBall(), /no match/);
+  show(match({ perspective: "player" }));
+  await assert.rejects(cast.followBall(), /only moves for a spectator/);
+  await assert.rejects(cast.setSpeed({ speed: 2 }), /no replay/);
+  assert.deepEqual(sent, [], "and the HUD stays");
+  await cast.setPaused({ paused: true });
+  assert.deepEqual(sent, [{ Command: "SetMatchPaused", Data: { bPaused: true } }]);
+});
+
+test("a spectator follows players and chooses the view", async () => {
+  const { cast, sent, show } = start();
+  show(match());
+  await cast.followPlayer({ shortcut: 5 });
+  await cast.setView({ view: "PlayerView" });
+  await assert.rejects(cast.followPlayer({ shortcut: 3 }), /shortcut 3/);
+  assert.deepEqual(sent, [
+    { Command: "ChangePOV", Data: { Focus: "5" } },
+    { Command: "ChangePOV", Data: { Perspective: "PlayerView" } },
+  ]);
+  assert.equal(cast.state.view, "PlayerView");
+});
+
+test("forgets what was asked in another match, not after a cut", async () => {
+  const { cast, show } = start();
+  show(match());
+  await cast.setHud({ visible: false });
+  show(null);
+  show(match());
+  assert.equal(cast.state.hud, false);
+  show(match({ key: "b" }));
+  assert.equal(cast.state.hud, null);
+});
+
+test("hides the HUD by itself once per match", async () => {
+  const { cast, sent, show } = start({ hideHud: true });
+  show(match({ perspective: "unknown" }));
+  assert.equal(sent.length, 0);
+  show(match());
+  show(match());
+  await setImmediate();
+  assert.deepEqual(sent, [{ Command: "SetHUDVisibility", Data: { bVisible: false } }]);
+  await cast.setHud({ visible: true });
+  show(match());
+  assert.equal(sent.length, 2);
+  show(match({ key: "b" }));
+  assert.equal(sent.length, 3);
+});
+
+test("publishes only what changed", () => {
+  const { changes, show } = start();
+  show(match());
+  show(match());
+  assert.deepEqual(changes, ["state"]);
+});
+
+test("moves in a replay, even several times before the game answers", async () => {
+  const { cast, sent, show } = start();
+  show(replay(20));
+  await cast.skip({ seconds: -5 });
+  await cast.skip({ seconds: -5 });
+  await cast.skip({ seconds: -50 });
+  await cast.setSpeed({ speed: 0.5 });
+  assert.deepEqual(sent, [
+    { Command: "SeekReplay", Data: { TimeSeconds: 15 } },
+    { Command: "SeekReplay", Data: { TimeSeconds: 10 } },
+    { Command: "SeekReplay", Data: { TimeSeconds: 0 } },
+    { Command: "SetGameSpeed", Data: { Speed: 0.5 } },
+  ]);
+});
+
+test("remembers the goals it sees when the file is not found", async () => {
+  const { cast, sent, show } = start({ leadSeconds: 4 });
+  show(replay(50));
+  cast.event(goal("P1"));
+  cast.event(goal(null));
+  show(replay(50.5));
+  cast.event(goal("P1"));
+  cast.addMark();
+  assert.deepEqual(
+    cast.timeline?.moments.map(({ kind, seconds, player }) => [kind, seconds, player]),
+    [
+      ["goal", 50, "P1"],
+      ["mark", 50.5, null],
+    ],
+  );
+  const [first, mark] = cast.timeline?.moments ?? [];
+  assert.ok(first && mark);
+  await cast.goToMoment(first);
+  await cast.goToMoment(mark);
+  assert.deepEqual(sent, [
+    { Command: "SeekReplay", Data: { Frame: 46 * 30 } },
+    { Command: "SeekReplay", Data: { TimeSeconds: 50.5 } },
+  ]);
+  cast.removeMark(first);
+  cast.removeMark(mark);
+  assert.equal(cast.timeline?.moments.length, 1);
+  show(null);
+  assert.equal(cast.timeline, null);
+});
+
+test("takes the goals and the length from the file of the replay", async () => {
+  const goals = [{ frame: 1500, player: "Brioche", team: 0 }];
+  await writeFile(join(folder, "final.replay"), replayBytes({ title: "Final", goals }));
+  const { cast, sent, show } = start();
+  show(replay(0, "final"));
+  cast.addMark();
+  while (cast.timeline?.seconds === null) await setTimeout(5);
+  const { title, seconds, moments } = cast.timeline ?? assert.fail();
+  assert.deepEqual([title, seconds, moments.length], ["Final", 300, 2]);
+  show(replay(50, "final"));
+  cast.event(goal("Brioche"));
+  assert.equal(cast.timeline?.moments.length, 2);
+  await cast.goToMoment({ id: moments[1]?.id ?? -1 });
+  assert.deepEqual(sent, [{ Command: "SeekReplay", Data: { Frame: 1350 } }]);
+});
+
+test("opens a replay by name, or by path outside of the game's folder", async () => {
+  const other = await mkdtemp(join(tmpdir(), "cast-other-"));
+  after(() => rm(other, { recursive: true }));
+  await writeFile(join(folder, "final.replay"), replayBytes({ title: "Final" }));
+  await writeFile(join(other, "away.replay"), replayBytes({}));
+  const { cast, sent } = start({ replayFolder: other });
+  const choices = await cast.listReplays();
+  assert.deepEqual(choices.map(({ name }) => name).sort(), ["Final", "away"]);
+  for (const { file } of choices.sort((a, b) => a.name.localeCompare(b.name))) {
+    await cast.loadReplay({ file });
+  }
+  assert.deepEqual(sent, [
+    { Command: "LoadReplay", Data: { Path: join(other, "away.replay") } },
+    { Command: "LoadReplay", Data: { FileName: "final" } },
+  ]);
+});
+
+test("a replay opened before the connection is still one", () => {
+  const { cast, show } = start();
+  const late = { joinedInProgress: true, replayPosition: { seconds: 8, frame: 240 } };
+  show(match({ ...late, perspective: "unknown" }));
+  assert.equal(cast.state.replay, true);
+  show(match({ ...late, perspective: "player" }));
+  assert.equal(cast.state.replay, false);
+});
