@@ -14,6 +14,18 @@
   "pages": {
     "controls": { "kind": "panel", "title": "Cast", "file": "index.html" }
   },
+  "shortcuts": {
+    "pause": { "title": "Pause or resume", "default": "Control+Alt+KeyP" },
+    "hud": { "title": "Hide or show the HUD", "default": "Control+Alt+KeyH" },
+    "mark": { "title": "Mark this moment of the replay", "default": "Control+Alt+KeyM" },
+    "ball": { "title": "Follow the ball" },
+    "nextPlayer": { "title": "Follow the next player" },
+    "previousPlayer": { "title": "Follow the previous player" },
+    "back": { "title": "Go back 5 seconds in the replay" },
+    "forward": { "title": "Go forward 5 seconds in the replay" },
+    "slower": { "title": "Slow the replay down" },
+    "faster": { "title": "Speed the replay up" }
+  },
   "provides": ["contracts/cast.json"],
   "compiled": {
     "vendor/bakingcore-sdk-0.1.0.tgz": "The SDK, packed from the source code of BakingCore, since it is not on npm yet."

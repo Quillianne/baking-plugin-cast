@@ -41,6 +41,17 @@ export interface ReplayChoice {
   map: string | null;
 }
 
+/** The speeds offered for a replay. */
+export const SPEEDS = [0.25, 0.5, 1, 2, 4];
+export const SKIP_SECONDS = 5;
+
+/** The next speed offered, up or down. */
+export function nextSpeed(current: number, step: 1 | -1): number | undefined {
+  return step === 1
+    ? SPEEDS.find((speed) => speed > current)
+    : SPEEDS.findLast((speed) => speed < current);
+}
+
 /** What each function receives. */
 export interface Inputs {
   followBall: void;

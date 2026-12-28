@@ -45,6 +45,18 @@ for (const name of functions) {
   baking.handle(`${CONTRACT}/${name}`, (input) => cast[name](input as never));
 }
 
+// Here and not in the panel, which may be closed or open several times.
+for (const [name, action] of Object.entries(cast.shortcuts)) {
+  baking.shortcuts.onPress(name, async () => {
+    try {
+      await action();
+    } catch (error) {
+      // Nothing is on screen to say why, and this is not a fault.
+      baking.log.info(`${name}: ${error instanceof Error ? error.message : error}`);
+    }
+  });
+}
+
 for (const what of ["state", "timeline", "settings"] as const) {
   await baking.publish(`${CONTRACT}/${what}`, cast[what]);
 }

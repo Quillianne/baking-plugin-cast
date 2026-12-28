@@ -340,6 +340,47 @@ input[type="text"] {
   width: 4.5em;
 }
 
+/* Shortcuts */
+
+details {
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+
+#shortcuts {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+#shortcuts li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+#shortcuts li > :first-child {
+  flex: 0 1 300px;
+}
+
+.keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.taken {
+  color: var(--accent);
+}
+
 /* Choice of a replay */
 
 dialog {
