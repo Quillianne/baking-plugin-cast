@@ -12,7 +12,7 @@
   "scripts": {
     "build": "node build.js",
     "check": "tsc",
-    "test": "node --test \"test/*.test.ts\""
+    "test": "npm run build && node --test --test-force-exit \"test/*.test.ts\""
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
