@@ -14,5 +14,8 @@
   "pages": {
     "controls": { "kind": "panel", "title": "Cast", "file": "index.html" }
   },
-  "provides": ["contracts/cast.json"]
+  "provides": ["contracts/cast.json"],
+  "compiled": {
+    "vendor/bakingcore-sdk-0.1.0.tgz": "The SDK, packed from the source code of BakingCore, since it is not on npm yet."
+  }
 }
