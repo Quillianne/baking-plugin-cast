@@ -1,0 +1,167 @@
+{
+  "name": "baking.cast",
+  "version": "1.0",
+  "description": "Drives the camera, the pause, the HUD and the replays. The game never answers: what is given here is what was asked for, and the camera or the HUD may since have been changed in the game itself.",
+  "data": {
+    "state": {
+      "description": "What can be done now, and what was last asked for in this match.",
+      "type": "object",
+      "properties": {
+        "match": { "type": "boolean", "description": "A match or a replay is open, so it can be paused." },
+        "camera": { "type": "boolean", "description": "The camera can be moved: this is a spectator or a replay." },
+        "replay": { "type": "boolean", "description": "A saved replay is open." },
+        "hud": { "type": ["boolean", "null"], "description": "Null until it is shown or hidden from here." },
+        "view": { "type": ["string", "null"] },
+        "speed": { "type": "number" }
+      },
+      "required": ["match", "camera", "replay", "hud", "view", "speed"]
+    },
+    "timeline": {
+      "description": "The moments of the open replay, in order. Null when there is none.",
+      "type": ["object", "null"],
+      "properties": {
+        "title": { "type": ["string", "null"] },
+        "seconds": { "type": ["number", "null"], "description": "Its length, when its file was found." },
+        "moments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "integer" },
+              "kind": { "enum": ["goal", "mark"] },
+              "seconds": { "type": "number" },
+              "player": { "type": ["string", "null"] },
+              "team": { "type": ["integer", "null"] }
+            },
+            "required": ["id", "kind", "seconds", "player", "team"]
+          }
+        }
+      },
+      "required": ["title", "seconds", "moments"]
+    },
+    "settings": {
+      "type": "object",
+      "properties": {
+        "hideHud": { "type": "boolean" },
+        "leadSeconds": { "type": "number" },
+        "replayFolder": { "type": ["string", "null"] }
+      },
+      "required": ["hideHud", "leadSeconds", "replayFolder"]
+    }
+  },
+  "functions": {
+    "followBall": { "description": "Points the camera at the ball." },
+    "followPlayer": {
+      "description": "Points the camera at a player.",
+      "input": {
+        "type": "object",
+        "properties": { "shortcut": { "type": "integer", "minimum": 0 } },
+        "required": ["shortcut"]
+      }
+    },
+    "setView": {
+      "description": "Chooses how the camera is held.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "view": { "enum": ["Fly", "SoftAttach", "HardAttach", "PlayerView", "AutoCam", "Camera_Director"] }
+        },
+        "required": ["view"]
+      }
+    },
+    "setPaused": {
+      "description": "Pauses or resumes the match or the replay.",
+      "input": {
+        "type": "object",
+        "properties": { "paused": { "type": "boolean" } },
+        "required": ["paused"]
+      }
+    },
+    "setHud": {
+      "description": "Shows or hides the game's own interface.",
+      "input": {
+        "type": "object",
+        "properties": { "visible": { "type": "boolean" } },
+        "required": ["visible"]
+      }
+    },
+    "listReplays": {
+      "description": "The replays saved on this computer, the most recent first.",
+      "output": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "file": { "type": "string", "description": "What to give to loadReplay." },
+            "name": { "type": "string" },
+            "savedAt": { "type": "number", "description": "Milliseconds since the Unix epoch." },
+            "score": { "type": ["array", "null"], "items": { "type": "integer" } },
+            "map": { "type": ["string", "null"] }
+          },
+          "required": ["file", "name", "savedAt", "score", "map"]
+        }
+      }
+    },
+    "loadReplay": {
+      "description": "Opens a replay. This leaves the current match.",
+      "input": {
+        "type": "object",
+        "properties": { "file": { "type": "string", "minLength": 1, "description": "Its name in the game, or a full path." } },
+        "required": ["file"]
+      }
+    },
+    "seek": {
+      "description": "Goes to a time of the replay.",
+      "input": {
+        "type": "object",
+        "properties": { "seconds": { "type": "number", "minimum": 0 } },
+        "required": ["seconds"]
+      }
+    },
+    "skip": {
+      "description": "Moves forward in the replay, or back if negative.",
+      "input": {
+        "type": "object",
+        "properties": { "seconds": { "type": "number" } },
+        "required": ["seconds"]
+      }
+    },
+    "setSpeed": {
+      "description": "Changes the speed of the replay. 1 is the normal speed.",
+      "input": {
+        "type": "object",
+        "properties": { "speed": { "type": "number", "minimum": 0 } },
+        "required": ["speed"]
+      }
+    },
+    "goToMoment": {
+      "description": "Goes to a mark, or to a few seconds before a goal.",
+      "input": {
+        "type": "object",
+        "properties": { "id": { "type": "integer" } },
+        "required": ["id"]
+      }
+    },
+    "addMark": { "description": "Marks this moment of the replay, to come back to it." },
+    "removeMark": {
+      "description": "Removes a mark. The goals stay.",
+      "input": {
+        "type": "object",
+        "properties": { "id": { "type": "integer" } },
+        "required": ["id"]
+      }
+    },
+    "configure": {
+      "description": "Changes the settings that are given, and keeps the others.",
+      "input": {
+        "type": "object",
+        "properties": {
+          "hideHud": { "type": "boolean", "description": "Hide the HUD as soon as the camera can be moved." },
+          "leadSeconds": { "type": "number", "minimum": 0, "maximum": 30, "description": "How long before a goal to go back to." },
+          "replayFolder": { "type": ["string", "null"], "description": "One more folder to look for replays in." }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

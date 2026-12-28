@@ -1,0 +1,18 @@
+{
+  "id": "quillianne.cast",
+  "name": "Cast",
+  "version": "1.0.0",
+  "api": 1,
+  "description": "Camera, pause, HUD and replay controls for casters.",
+  "author": "Quillianne",
+  "license": "GPL-3.0-or-later",
+  "access": {
+    "files": "Reads the replays saved by the game, to list them and find their goals. It never changes them."
+  },
+  "logic": { "node": "dist/main.js" },
+  "web": "dist/web",
+  "pages": {
+    "controls": { "kind": "panel", "title": "Cast", "file": "index.html" }
+  },
+  "provides": ["contracts/cast.json"]
+}
