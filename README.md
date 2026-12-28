@@ -13,7 +13,7 @@ the HUD and the replays, through the game's official
 | Follow the ball or a player, change the view | | yes | yes |
 | Move through time, change the speed, go to a goal | | | yes |
 
-- **Pausing a live match takes two presses**, since a mistake would be seen by
+- **Pausing a live match from the panel takes two presses**, since a mistake would be seen by
   everyone.
 - **Goals of a replay** come from its file, so they are there before it is
   watched. If the file is not found, each goal is added once it was seen.
@@ -23,7 +23,18 @@ The panel is in English or in French.
 
 ## Keyboard
 
-These work while the panel has the focus, not from inside the game.
+These shortcuts work whichever window is in front, so also from inside the game.
+Change them, or choose keys for the others, on the page of the plugin in the app.
+
+| Shortcut | Keys at first |
+| --- | --- |
+| Pause or resume, in one press | `Ctrl` `Alt` `P` |
+| Hide or show the HUD | `Ctrl` `Alt` `H` |
+| Mark this moment of the replay | `Ctrl` `Alt` `M` |
+| Follow the ball, the next or the previous player | none |
+| Move by 5 seconds, slow down or speed up the replay | none |
+
+While the panel has the focus, single keys are enough:
 
 | Key | Effect |
 | --- | --- |
@@ -82,6 +93,7 @@ to be seen with Rocket League:
 - which name the game gives to a replay, and whether it is that of its file;
 - real replay files, whose format the game does not document;
 - whether an online match can be paused, and by whom;
+- whether the shortcuts reach the app while the game is in front;
 - the highest speed that a replay accepts.
 
 The game never says what the camera view, the HUD or the speed are. The panel
