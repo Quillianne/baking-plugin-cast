@@ -1,0 +1,119 @@
+/**
+ * One `Cast` for each PC, and the one that the caster controls.
+ *
+ * This choice does not follow the main match of the app: looking at another match
+ * must never move a command to its game.
+ */
+
+import type { Command, GameEvent, GameState, SourceInfo } from "@bakingcore/sdk";
+import { Cast, THIS_PC, type Outside } from "./cast.ts";
+import type { Inputs, Settings, Target } from "./contract.ts";
+
+export interface AllOutside extends Omit<Outside, "send" | "changed"> {
+  send(command: Command, source: string): Promise<void>;
+  /** Called after each change of what the plugin publishes. */
+  changed(what: "state" | "timeline" | "settings" | "target"): void;
+}
+
+export class Casts {
+  settings: Settings;
+  readonly #outside: AllOutside;
+  readonly #casts = new Map<string, Cast>();
+  #pcs: Target["pcs"] = [{ source: THIS_PC, name: "" }];
+  /** Chosen by the user, who may have unlinked this PC since. */
+  #chosen: string | null;
+  #source = THIS_PC;
+  /** The first list of the PCs came. */
+  #ready = false;
+
+  constructor(outside: AllOutside, settings: Partial<Settings> = {}, chosen: string | null = null) {
+    this.#outside = outside;
+    this.#chosen = chosen;
+    this.settings = this.#cast(THIS_PC, settings).settings;
+  }
+
+  /** The one that receives the commands. */
+  get controlled(): Cast {
+    return this.#cast(this.#source);
+  }
+
+  get target(): Target {
+    return { source: this.#source, pcs: this.#pcs };
+  }
+
+  update(state: GameState, source: string): void {
+    this.#cast(source).update(state);
+  }
+
+  event(event: GameEvent, source: string): void {
+    this.#cast(source).event(event);
+  }
+
+  /** The PCs that BakingCore follows. */
+  follow(sources: Pick<SourceInfo, "id" | "name" | "active">[]): void {
+    this.#pcs = sources.map(({ id, name }) => ({ source: id, name }));
+    for (const source of this.#casts.keys()) {
+      if (source !== THIS_PC && !this.#has(source)) this.#casts.delete(source);
+    }
+    let next = this.#source;
+    if (!this.#ready) {
+      // Until the user chooses, the main match is a good start.
+      next = this.#chosen ?? sources.find(({ active }) => active)?.id ?? THIS_PC;
+      this.#ready = true;
+    }
+    this.#control(this.#has(next) ? next : THIS_PC);
+  }
+
+  setTarget({ source }: Inputs["setTarget"]): void {
+    if (!this.#has(source)) {
+      throw new Error("this PC is not linked any more");
+    }
+    this.#chosen = source;
+    this.#control(source);
+  }
+
+  configure(changes: Inputs["configure"]): void {
+    this.settings = { ...this.settings, ...changes };
+    for (const cast of this.#casts.values()) cast.configure(changes);
+    this.#outside.changed("settings");
+  }
+
+  #has(source: string): boolean {
+    return this.#pcs.some((pc) => pc.source === source);
+  }
+
+  #control(source: string): void {
+    const changed = source !== this.#source;
+    if (changed) {
+      this.controlled.controlled = false;
+      this.#source = source;
+      this.controlled.controlled = true;
+    }
+    this.#outside.changed("target");
+    if (changed) {
+      this.#outside.changed("state");
+      this.#outside.changed("timeline");
+    }
+  }
+
+  #cast(source: string, settings: Partial<Settings> = this.settings): Cast {
+    let cast = this.#casts.get(source);
+    if (!cast) {
+      const outside = this.#outside;
+      cast = new Cast(
+        {
+          ...outside,
+          send: (command) => outside.send(command, source),
+          changed: (what) => {
+            if (what !== "settings" && source === this.#source) outside.changed(what);
+          },
+        },
+        settings,
+        source,
+      );
+      cast.controlled = source === this.#source;
+      this.#casts.set(source, cast);
+    }
+    return cast;
+  }
+}

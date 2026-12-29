@@ -1,8 +1,27 @@
 {
   "name": "baking.cast",
-  "version": "1.0",
-  "description": "Drives the camera, the pause, the HUD and the replays. The game never answers: what is given here is what was asked for, and the camera or the HUD may since have been changed in the game itself.",
+  "version": "1.1",
+  "description": "Drives the camera, the pause, the HUD and the replays of the game of one PC, the target. The game never answers: what is given here is what was asked for, and the camera or the HUD may since have been changed in the game itself.",
   "data": {
+    "target": {
+      "description": "The PC that receives the commands, and those that can be chosen. The state and the timeline are those of its game.",
+      "type": "object",
+      "properties": {
+        "source": { "type": "string", "description": "As given by BakingCore: `local` for this PC." },
+        "pcs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source": { "type": "string" },
+              "name": { "type": "string", "description": "Empty for this PC." }
+            },
+            "required": ["source", "name"]
+          }
+        }
+      },
+      "required": ["source", "pcs"]
+    },
     "state": {
       "description": "What can be done now, and what was last asked for in this match.",
       "type": "object",
@@ -50,6 +69,14 @@
     }
   },
   "functions": {
+    "setTarget": {
+      "description": "Chooses the PC that receives the commands. It does not follow the main match of the app.",
+      "input": {
+        "type": "object",
+        "properties": { "source": { "type": "string" } },
+        "required": ["source"]
+      }
+    },
     "followBall": { "description": "Points the camera at the ball." },
     "followPlayer": {
       "description": "Points the camera at a player.",

@@ -115,7 +115,8 @@ section {
 /* Controls */
 
 button,
-input {
+input,
+select {
   font: inherit;
   color: inherit;
 }
@@ -184,7 +185,8 @@ input[type="range"] {
 
 input[type="number"],
 input[type="search"],
-input[type="text"] {
+input[type="text"],
+select {
   min-height: 34px;
   padding: 4px 8px;
   border: 1px solid var(--line);

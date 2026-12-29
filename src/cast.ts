@@ -59,13 +59,14 @@ interface OpenReplay {
 }
 
 export class Cast {
+  #controlled = true;
   settings: Settings;
   readonly #outside: Outside;
   readonly #gameFolders: string[];
   readonly #replays = new ReplayFolders();
   readonly #linkedReplays: LinkedReplays;
-  /** The game followed, which may run on another PC. */
-  #source = THIS_PC;
+  /** The PC of the game, which may be another one. */
+  readonly #source: string;
   #match: Match | null = null;
   #matchKey: string | null = null;
   #hud: boolean | null = null;
@@ -83,11 +84,18 @@ export class Cast {
   #nextId = 1;
   #published = "";
 
-  constructor(outside: Outside, settings: Partial<Settings> = {}) {
+  constructor(outside: Outside, settings: Partial<Settings> = {}, source = THIS_PC) {
+    this.#source = source;
     this.#outside = outside;
     this.#linkedReplays = new LinkedReplays(outside.replays);
     this.#gameFolders = outside.folders ?? gameFolders();
     this.settings = { ...DEFAULT_SETTINGS, ...settings };
+  }
+
+  /** Nothing is done by itself in a game that the caster does not control. */
+  set controlled(controlled: boolean) {
+    this.#controlled = controlled;
+    this.#hideHud();
   }
 
   get state(): CastState {
@@ -113,8 +121,7 @@ export class Cast {
     };
   }
 
-  update({ match }: GameState, source = THIS_PC): void {
-    this.#source = source;
+  update({ match }: GameState): void {
     this.#match = match;
     // After a cut in the connection, the same match keeps what was asked.
     if (match && match.key !== this.#matchKey) {
@@ -457,6 +464,7 @@ export class Cast {
   #hideHud(): void {
     const match = this.#match;
     if (
+      this.#controlled &&
       this.settings.hideHud &&
       match &&
       (match.perspective === "spectator" || this.#inReplay()) &&

@@ -1,8 +1,8 @@
 import { BakingError, ErrorCode, connect } from "@bakingcore/sdk";
-import { Cast } from "./cast.ts";
-import { CONTRACT, type Settings } from "./contract.ts";
+import { Casts } from "./casts.ts";
+import { CONTRACT, type Inputs, type Settings } from "./contract.ts";
 
-/** Enough to know where a replay is. The panel follows the match by itself. */
+/** Enough to know where a replay is. The panel follows its match by itself. */
 const STATES_PER_SECOND = 10;
 
 const baking = await connect();
@@ -23,13 +23,20 @@ async function ask<T>(method: string, params: Record<string, unknown>): Promise<
   }
 }
 
-const cast = new Cast(
+const values = {
+  state: () => casts.controlled.state,
+  timeline: () => casts.controlled.timeline,
+  settings: () => casts.settings,
+  target: () => casts.target,
+};
+
+const casts = new Casts(
   {
-    send: (command) => baking.game.send(command),
+    send: (command, source) => baking.game.send(command, source),
     changed: (what) => {
-      baking.publish(`${CONTRACT}/${what}`, cast[what]).catch(report);
+      baking.publish(`${CONTRACT}/${what}`, values[what]()).catch(report);
       if (what === "settings") {
-        baking.storage.set("settings", cast.settings).catch(report);
+        baking.storage.set("settings", casts.settings).catch(report);
       }
     },
     warn: (message) => baking.log.warn(message),
@@ -39,6 +46,7 @@ const cast = new Cast(
     },
   },
   (await baking.storage.get<Partial<Settings>>("settings")) ?? {},
+  await baking.storage.get<string>("target"),
 );
 
 const functions = [
@@ -55,17 +63,21 @@ const functions = [
   "goToMoment",
   "addMark",
   "removeMark",
-  "configure",
 ] as const;
 for (const name of functions) {
-  baking.handle(`${CONTRACT}/${name}`, (input) => cast[name](input as never));
+  baking.handle(`${CONTRACT}/${name}`, (input) => casts.controlled[name](input as never));
 }
+baking.handle<Inputs["configure"]>(`${CONTRACT}/configure`, (changes) => casts.configure(changes));
+baking.handle<Inputs["setTarget"]>(`${CONTRACT}/setTarget`, (input) => {
+  casts.setTarget(input);
+  baking.storage.set("target", input.source).catch(report);
+});
 
 // Here and not in the panel, which may be closed or open several times.
-for (const [name, action] of Object.entries(cast.shortcuts)) {
+for (const name of Object.keys(casts.controlled.shortcuts)) {
   baking.shortcuts.onPress(name, async () => {
     try {
-      await action();
+      await casts.controlled.shortcuts[name]?.();
     } catch (error) {
       // Nothing is on screen to say why, and this is not a fault.
       baking.log.info(`${name}: ${error instanceof Error ? error.message : error}`);
@@ -73,9 +85,13 @@ for (const [name, action] of Object.entries(cast.shortcuts)) {
   });
 }
 
-for (const what of ["state", "timeline", "settings"] as const) {
-  await baking.publish(`${CONTRACT}/${what}`, cast[what]);
+for (const what of ["state", "timeline", "settings", "target"] as const) {
+  await baking.publish(`${CONTRACT}/${what}`, values[what]());
 }
-baking.game.onState((state, source) => cast.update(state, source), { maxRate: STATES_PER_SECOND });
-baking.game.onEvent((event) => cast.event(event));
+baking.game.onSources((sources) => casts.follow(sources));
+baking.game.onState((state, source) => casts.update(state, source), {
+  source: "all",
+  maxRate: STATES_PER_SECOND,
+});
+baking.game.onEvent((event, source) => casts.event(event, source), { source: "all" });
 await baking.ready();
