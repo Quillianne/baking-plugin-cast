@@ -97,6 +97,10 @@ export class Cast {
     this.#hideHud();
   }
 
+  get match(): Match | null {
+    return this.#match;
+  }
+
   get state(): CastState {
     return {
       match: this.#match !== null,
