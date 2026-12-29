@@ -161,6 +161,9 @@ export class Cast {
   async followBall(): Promise<void> {
     this.#needCamera();
     await this.#outside.send({ Command: "ChangePOV", Data: { Focus: "Ball" } });
+    // The view of a player is left, and the game does not say for which one.
+    this.#view = null;
+    this.#publishState();
   }
 
   async followPlayer({ shortcut }: Inputs["followPlayer"]): Promise<void> {
@@ -169,6 +172,9 @@ export class Cast {
       throw new Error(`no player has the shortcut ${shortcut}`);
     }
     await this.#outside.send({ Command: "ChangePOV", Data: { Focus: String(shortcut) } });
+    // The game goes to the view of this player by itself.
+    this.#view = "PlayerView";
+    this.#publishState();
   }
 
   async setView({ view }: Inputs["setView"]): Promise<void> {
