@@ -49,7 +49,7 @@ async function start(context: TestContext, scenario: string, port: number) {
   app.stdout.resume();
   const { host, hash } = new URL(url);
   const baking = await Baking.open(`ws://${host}/api`, hash.replace("#token=", ""));
-  const press = (shortcut: string) => app.stdin.write(`quillianne.cast/${shortcut}\n`);
+  const press = (shortcut: string) => app.stdin.write(`baking.cast/${shortcut}\n`);
   return { baking, press };
 }
 
