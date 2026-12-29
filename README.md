@@ -81,9 +81,6 @@ BAKING=/path/to/baking npm test
 
 Without `BAKING`, the tests that need the app are skipped.
 
-The SDK is not on npm yet, so `vendor` holds a copy of it. To update it, run
-`npm pack` in BakingCore's `sdk/typescript`, then install the new file here.
-
 ## Not checked with the real game yet
 
 Everything was tested with BakingCore's simulator and made-up replay files. Still
@@ -101,5 +98,4 @@ shows what was last asked from here.
 
 ## Licence
 
-GPL-3.0-or-later, see [LICENSE](LICENSE). The SDK in `vendor` is under the MIT
-licence.
+GPL-3.0-or-later, see [LICENSE](LICENSE).
