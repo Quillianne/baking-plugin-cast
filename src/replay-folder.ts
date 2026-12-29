@@ -8,7 +8,8 @@ import { PREFIX_BYTES, parseHeader, type ReplayHeader } from "./replay-file.ts";
 export interface SavedReplay {
   /** Name of the file, without its extension. This is also its name in the game. */
   file: string;
-  path: string;
+  /** `null` when it is on another PC, where only the game finds it. */
+  path: string | null;
   /** Milliseconds since the Unix epoch. */
   savedAt: number;
   /** `null` when the file could not be understood. */
@@ -87,7 +88,7 @@ async function filesOf(folder: string): Promise<File[]> {
   return files.filter((file) => file !== null);
 }
 
-function nameOf(path: string): string {
+export function nameOf(path: string): string {
   const name = basename(path);
   return name.toLowerCase().endsWith(EXTENSION) ? name.slice(0, -EXTENSION.length) : name;
 }

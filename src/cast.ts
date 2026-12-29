@@ -17,6 +17,7 @@ import {
   type Settings,
   type Timeline,
 } from "./contract.ts";
+import { LinkedReplays, type ReplaySource } from "./linked-replays.ts";
 import { ReplayFolders, gameFolders, type SavedReplay } from "./replay-folder.ts";
 
 export interface Outside {
@@ -24,7 +25,9 @@ export interface Outside {
   /** Called after each change of what the plugin publishes. */
   changed(what: "state" | "timeline" | "settings"): void;
   warn(message: string): void;
-  /** Where the game saves its replays. */
+  /** The replays of a game that runs on another PC. */
+  replays: ReplaySource;
+  /** Where the game of this PC saves its replays. */
   folders?: string[];
 }
 
@@ -32,6 +35,8 @@ export const DEFAULT_SETTINGS: Settings = { hideHud: false, leadSeconds: 5, repl
 
 const LISTED_REPLAYS = 50;
 const DEFAULT_FPS = 30;
+/** How BakingCore calls the game of this PC. */
+export const THIS_PC = "local";
 /** The state takes a moment to show the effect of a command. */
 const COMMAND_DELAY_MS = 1000;
 
@@ -52,6 +57,9 @@ export class Cast {
   readonly #outside: Outside;
   readonly #gameFolders: string[];
   readonly #replays = new ReplayFolders();
+  readonly #linkedReplays: LinkedReplays;
+  /** The game followed, which may run on another PC. */
+  #source = THIS_PC;
   #match: Match | null = null;
   #matchKey: string | null = null;
   #hud: boolean | null = null;
@@ -67,6 +75,7 @@ export class Cast {
 
   constructor(outside: Outside, settings: Partial<Settings> = {}) {
     this.#outside = outside;
+    this.#linkedReplays = new LinkedReplays(outside.replays);
     this.#gameFolders = outside.folders ?? gameFolders();
     this.settings = { ...DEFAULT_SETTINGS, ...settings };
   }
@@ -94,7 +103,8 @@ export class Cast {
     };
   }
 
-  update({ match }: GameState): void {
+  update({ match }: GameState, source = THIS_PC): void {
+    this.#source = source;
     this.#match = match;
     // After a cut in the connection, the same match keeps what was asked.
     if (match && match.key !== this.#matchKey) {
@@ -166,10 +176,12 @@ export class Cast {
   }
 
   async listReplays(): Promise<ReplayChoice[]> {
-    const replays = await this.#replays.list(this.#folders(), LISTED_REPLAYS);
+    const replays = this.#isLinked()
+      ? await this.#linkedReplays.list(this.#source, LISTED_REPLAYS)
+      : await this.#replays.list(this.#folders(), LISTED_REPLAYS);
     return replays.map(({ file, path, savedAt, header }) => ({
       // The game finds by name only what is in its own folder.
-      file: this.#gameFolders.includes(dirname(path)) ? file : path,
+      file: path === null || this.#gameFolders.includes(dirname(path)) ? file : path,
       name: header?.title ?? file,
       savedAt,
       score: header?.score ?? null,
@@ -179,6 +191,9 @@ export class Cast {
 
   async loadReplay({ file }: Inputs["loadReplay"]): Promise<void> {
     const isPath = /[\\/]/.test(file);
+    if (isPath && this.#isLinked()) {
+      throw new Error("the game runs on another PC, which only opens its own replays");
+    }
     const Data = isPath ? { Path: file } : { FileName: file };
     await this.#outside.send({ Command: "LoadReplay", Data });
   }
@@ -311,6 +326,11 @@ export class Cast {
     return this.#match?.paused ?? false;
   }
 
+  /** The game runs on another PC, so the files of this one are of no use. */
+  #isLinked(): boolean {
+    return this.#source !== THIS_PC;
+  }
+
   #folders(): string[] {
     const { replayFolder } = this.settings;
     return replayFolder ? [...this.#gameFolders, replayFolder] : this.#gameFolders;
@@ -378,7 +398,9 @@ export class Cast {
     if (!name) {
       return;
     }
-    const file = await this.#replays.find(this.#folders(), name);
+    const file = this.#isLinked()
+      ? await this.#linkedReplays.find(this.#source, name)
+      : await this.#replays.find(this.#folders(), name);
     // Another replay may have been opened in the meantime.
     if (!file?.header || this.#replay !== replay) {
       return;

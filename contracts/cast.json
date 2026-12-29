@@ -86,7 +86,7 @@
       }
     },
     "listReplays": {
-      "description": "The replays saved on this computer, the most recent first.",
+      "description": "The replays saved on the PC where the game runs, the most recent first.",
       "output": {
         "type": "array",
         "items": {
@@ -106,7 +106,7 @@
       "description": "Opens a replay. This leaves the current match.",
       "input": {
         "type": "object",
-        "properties": { "file": { "type": "string", "minLength": 1, "description": "Its name in the game, or a full path." } },
+        "properties": { "file": { "type": "string", "minLength": 1, "description": "Its name in the game, or a full path if the game runs on this PC." } },
         "required": ["file"]
       }
     },
@@ -158,7 +158,7 @@
         "properties": {
           "hideHud": { "type": "boolean", "description": "Hide the HUD as soon as the camera can be moved." },
           "leadSeconds": { "type": "number", "minimum": 0, "maximum": 30, "description": "How long before a goal to go back to." },
-          "replayFolder": { "type": ["string", "null"], "description": "One more folder to look for replays in." }
+          "replayFolder": { "type": ["string", "null"], "description": "One more folder of this PC to look for replays in." }
         },
         "additionalProperties": false
       }

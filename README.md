@@ -17,6 +17,9 @@ the HUD and the replays, through the game's official
   everyone.
 - **Goals of a replay** come from its file, so they are there before it is
   watched. If the file is not found, each goal is added once it was seen.
+- **When the game runs on [another PC](https://github.com/Quillianne/BakingCore/blob/main/docs/link.md)**,
+  the replays are those saved there. That PC has to let this one control its game,
+  and both need a BakingCore that knows how to show replays.
 - **The HUD can hide by itself** at each match, never while you play.
 
 The panel is in English or in French.
