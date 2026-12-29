@@ -222,8 +222,14 @@ function showTime(seconds: number): void {
 }
 
 function showPosition(match: Match | null): void {
-  const seconds = match?.replayPosition?.seconds;
-  if (!state.replay || seconds == null) return;
+  const position = match?.replayPosition;
+  if (!state.replay || !position) return;
+  // The moments are placed by frame, and the time of the game runs ahead of it.
+  const seconds =
+    position.frame !== null && timeline
+      ? position.frame / timeline.framesPerSecond
+      : position.seconds;
+  if (seconds === null) return;
   if (timeline?.seconds == null && seconds > furthest) {
     furthest = seconds;
     placeMarkers();

@@ -41,6 +41,7 @@
       "properties": {
         "title": { "type": ["string", "null"] },
         "seconds": { "type": ["number", "null"], "description": "Its length, when its file was found." },
+        "framesPerSecond": { "type": "number", "description": "The seconds of the timeline are frames of the replay divided by this. The time that the game gives runs ahead of them." },
         "moments": {
           "type": "array",
           "items": {
@@ -56,7 +57,7 @@
           }
         }
       },
-      "required": ["title", "seconds", "moments"]
+      "required": ["title", "seconds", "framesPerSecond", "moments"]
     },
     "settings": {
       "type": "object",

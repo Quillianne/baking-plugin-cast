@@ -131,11 +131,29 @@ test("moves in a replay, even several times before the game answers", async () =
   await cast.skip({ seconds: -50 });
   await cast.setSpeed({ speed: 0.5 });
   assert.deepEqual(sent, [
-    { Command: "SeekReplay", Data: { TimeSeconds: 15 } },
-    { Command: "SeekReplay", Data: { TimeSeconds: 10 } },
-    { Command: "SeekReplay", Data: { TimeSeconds: 0 } },
+    { Command: "SeekReplay", Data: { Frame: 15 * 30 } },
+    { Command: "SeekReplay", Data: { Frame: 10 * 30 } },
+    { Command: "SeekReplay", Data: { Frame: 0 } },
     { Command: "SetGameSpeed", Data: { Speed: 0.5 } },
   ]);
+});
+
+test("goes by the frames, since the time of the game runs ahead", async () => {
+  const { cast, sent, show } = start();
+  const at = (frame: number | null, seconds: number) =>
+    show({ ...replay(0), replayPosition: { frame, seconds } });
+  // Taken from a real replay.
+  at(8805, 329.76);
+  cast.addMark();
+  assert.equal(cast.timeline?.moments[0]?.seconds, 293.5);
+  await cast.skip({ seconds: 5 });
+  await cast.seek({ seconds: 100 });
+  at(null, 40);
+  await cast.seek({ seconds: 20 });
+  assert.deepEqual(
+    sent.map((command) => "Data" in command && command.Data),
+    [{ Frame: 8955 }, { Frame: 3000 }, { TimeSeconds: 20 }],
+  );
 });
 
 test("remembers the goals it sees when the file is not found", async () => {
@@ -159,7 +177,7 @@ test("remembers the goals it sees when the file is not found", async () => {
   await cast.goToMoment(mark);
   assert.deepEqual(sent, [
     { Command: "SeekReplay", Data: { Frame: 46 * 30 } },
-    { Command: "SeekReplay", Data: { TimeSeconds: 50.5 } },
+    { Command: "SeekReplay", Data: { Frame: 50.5 * 30 } },
   ]);
   cast.removeMark(first);
   cast.removeMark(mark);

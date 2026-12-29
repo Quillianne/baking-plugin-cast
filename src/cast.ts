@@ -43,17 +43,12 @@ const REOPENING_MS = 15_000;
 /** The state takes a moment to show the effect of a command. */
 const COMMAND_DELAY_MS = 1000;
 
-type StoredMoment = Moment & {
-  /** More exact than the time, which the file does not give. */
-  frame: number | null;
-};
-
 interface OpenReplay {
   /** Tells one replay from the next. */
   key: string;
   fileName: string | null;
   file: SavedReplay | null;
-  moments: StoredMoment[];
+  moments: Moment[];
 }
 
 export class Cast {
@@ -114,7 +109,8 @@ export class Cast {
     return {
       title: file?.header?.title ?? fileName,
       seconds: this.#length(),
-      moments: moments.map(({ frame: _, ...moment }) => moment),
+      framesPerSecond: this.#fps(),
+      moments,
     };
   }
 
@@ -150,7 +146,6 @@ export class Cast {
       this.#add({
         kind: "goal",
         seconds: position,
-        frame: this.#match?.replayPosition?.frame ?? null,
         player: scorer?.name ?? null,
         team: scorer?.team ?? null,
       });
@@ -213,7 +208,7 @@ export class Cast {
 
   async seek({ seconds }: Inputs["seek"]): Promise<void> {
     this.#needReplay();
-    await this.#seekTo(seconds, null);
+    await this.#seekTo(seconds);
   }
 
   async skip({ seconds }: Inputs["skip"]): Promise<void> {
@@ -222,7 +217,7 @@ export class Cast {
     if (position === null) {
       throw new Error("the game does not say where the replay is");
     }
-    await this.#seekTo(position + seconds, null);
+    await this.#seekTo(position + seconds);
   }
 
   async setSpeed({ speed }: Inputs["setSpeed"]): Promise<void> {
@@ -238,8 +233,7 @@ export class Cast {
       throw new Error("this moment does not exist any more");
     }
     const lead = moment.kind === "goal" ? this.settings.leadSeconds : 0;
-    const frame = moment.frame === null ? null : moment.frame - lead * this.#fps();
-    await this.#seekTo(moment.seconds - lead, frame);
+    await this.#seekTo(moment.seconds - lead);
   }
 
   addMark(): void {
@@ -248,7 +242,7 @@ export class Cast {
     if (seconds === null) {
       throw new Error("the game does not say where the replay is");
     }
-    this.#add({ kind: "mark", seconds, frame: null, player: null, team: null });
+    this.#add({ kind: "mark", seconds, player: null, team: null });
   }
 
   removeMark({ id }: Inputs["removeMark"]): void {
@@ -310,7 +304,13 @@ export class Cast {
     return frames ? frames / this.#fps() : null;
   }
 
-  /** In seconds. Right after a move, this is where the replay is going. */
+  /**
+   * In seconds of the recording: its frames, at their nominal rate. The time that
+   * the game gives runs ahead of them, by half a minute at the end of a match,
+   * while the file places the goals by frame.
+   *
+   * Right after a move, this is where the replay is going.
+   */
   #position(): number | null {
     if (this.#lastSeek && Date.now() - this.#lastSeek.at < COMMAND_DELAY_MS) {
       return this.#lastSeek.seconds;
@@ -319,18 +319,19 @@ export class Cast {
     if (!position) {
       return null;
     }
-    return position.seconds ?? (position.frame === null ? null : position.frame / this.#fps());
+    return position.frame === null ? position.seconds : position.frame / this.#fps();
   }
 
-  async #seekTo(seconds: number, frame: number | null): Promise<void> {
+  async #seekTo(seconds: number): Promise<void> {
     const target = Math.min(Math.max(seconds, 0), this.#length() ?? Infinity);
-    const Data =
-      frame === null ? { TimeSeconds: target } : { Frame: Math.max(Math.round(frame), 0) };
+    // A game that gives no frame only has its own time to go by.
+    const byTime = this.#match?.replayPosition?.frame === null;
+    const Data = byTime ? { TimeSeconds: target } : { Frame: Math.round(target * this.#fps()) };
     await this.#outside.send({ Command: "SeekReplay", Data });
     this.#lastSeek = { seconds: target, at: Date.now() };
   }
 
-  #add(moment: Omit<StoredMoment, "id">): void {
+  #add(moment: Omit<Moment, "id">): void {
     if (this.#replay) {
       this.#replay.moments.push({ id: this.#nextId++, ...moment });
       this.#replay.moments.sort((a, b) => a.seconds - b.seconds);
@@ -403,7 +404,7 @@ export class Cast {
     replay.moments = replay.moments.filter((moment) => moment.kind === "mark");
     for (const { frame, player, team } of file.header.goals) {
       const seconds = frame / file.header.framesPerSecond;
-      this.#add({ kind: "goal", seconds, frame, player: player || null, team });
+      this.#add({ kind: "goal", seconds, player: player || null, team });
     }
     this.#outside.changed("timeline");
   }
