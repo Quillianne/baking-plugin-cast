@@ -91,7 +91,7 @@ function list(properties: Property[]): Buffer {
 /** The size, a number that is always zero here, then the value. */
 function content(type: string, value: Property[2]): Buffer[] {
   // What comes before the value of some types is not in their size.
-  const sized = (bytes: Buffer, before = Buffer.alloc(0)) => [
+  const sized = (bytes: Buffer, before: Buffer = Buffer.alloc(0)) => [
     int(bytes.length),
     int(0),
     before,
