@@ -91,7 +91,8 @@ to be seen with Rocket League:
 
 - whether the game shows the HUD again by itself between two matches;
 - which name the game gives to a replay, and whether it is that of its file;
-- real replay files, whose format the game does not document;
+- replay files of other versions of the game, whose format is not documented. One of
+  December 2026 was read well;
 - whether an online match can be paused, and by whom;
 - whether the shortcuts reach the app while the game is in front;
 - the highest speed that a replay accepts.
