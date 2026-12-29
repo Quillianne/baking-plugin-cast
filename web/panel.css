@@ -8,6 +8,9 @@
   --quiet: light-dark(#5d5e63, #a7a9ae);
   --accent: light-dark(#8f5606, #f0b454);
   --on-accent: light-dark(#ffffff, #221704);
+  /* Until the game gives the colors of the teams. */
+  --team-0: #1873ff;
+  --team-1: #c26418;
   font: 15px/1.4 system-ui, sans-serif;
   color: var(--text);
   background: var(--page);
@@ -64,6 +67,14 @@ header {
 #clock {
   min-width: 3.2em;
   text-align: center;
+}
+
+#blue {
+  --team: var(--team-0);
+}
+
+#orange {
+  --team: var(--team-1);
 }
 
 .team::before,

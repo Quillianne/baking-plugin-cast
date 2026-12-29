@@ -98,7 +98,10 @@ function showScore(match: Match | null): void {
   for (const [number, id] of ["blue", "orange"].entries()) {
     const team = match.teams.find((team) => team.number === number);
     find(id).textContent = team ? `${team.name} ${team.score}` : "";
-    if (team) find(id).style.setProperty("--team", team.primaryColor);
+    // Kept while the game opens the replay again, when it gives no team.
+    if (team?.primaryColor) {
+      document.documentElement.style.setProperty(`--team-${number}`, team.primaryColor);
+    }
   }
   const { seconds, overtime } = match.clock;
   find("clock").textContent = `${overtime ? "+" : ""}${clockText(seconds)}`;
@@ -146,13 +149,12 @@ function addPlayer({ shortcut }: Player): HTMLButtonElement {
 
 function showPlayer(button: HTMLButtonElement, player: Player, followed: boolean): void {
   const car = "value" in player.car ? player.car.value : null;
-  const color = game?.match?.teams.find((team) => team.number === player.team)?.primaryColor;
   const [name, boost, gauge] = button.querySelectorAll("span");
   if (name) name.textContent = player.name;
   if (boost) boost.textContent = car ? String(Math.round(car.boost)) : "";
   if (gauge) gauge.hidden = !car;
   button.style.setProperty("--boost", `${car?.boost ?? 0}%`);
-  if (color) button.style.setProperty("--team", color);
+  button.style.setProperty("--team", teamColor(player.team));
   button.disabled = !state.camera;
   press(button, followed && state.camera);
 }
@@ -246,8 +248,9 @@ function momentName({ kind, player }: Moment): string {
   return player ? text.goalBy(player) : text.goal;
 }
 
+/** Follows the colors of the teams, which may come after the timeline. */
 function teamColor(team: number | null): string {
-  return game?.match?.teams.find(({ number }) => number === team)?.primaryColor ?? "";
+  return team === null ? "" : `var(--team-${team})`;
 }
 
 function placeMarkers(): void {
@@ -491,6 +494,8 @@ baking.watch<Target>(`${CONTRACT}/target`, (next) => {
   stopConfirming();
   picker.close();
   game = null;
+  document.documentElement.style.removeProperty("--team-0");
+  document.documentElement.style.removeProperty("--team-1");
   furthest = 0;
   show();
   stopFollowing?.();
