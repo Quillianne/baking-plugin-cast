@@ -1,5 +1,7 @@
 /** Writes the beginning of a `.replay` file as the game does, for the tests. */
 
+import type { PlayerResult } from "../src/replay-file.ts";
+
 type Property = [key: string, type: string, value: number | string | boolean | Property[][] | Struct];
 
 interface Struct {
@@ -12,9 +14,18 @@ export interface Sample {
   score?: [number, number];
   frames?: number;
   goals?: { frame: number; player: string; team: number }[];
+  highlights?: number[];
+  players?: PlayerResult[];
 }
 
-export function replayBytes({ title, score = [0, 0], frames = 9000, goals = [] }: Sample): Buffer {
+export function replayBytes({
+  title,
+  score = [0, 0],
+  frames = 9000,
+  goals = [],
+  highlights = [],
+  players = [],
+}: Sample): Buffer {
   const properties: Property[] = [["TeamSize", "IntProperty", 2]];
   if (title !== undefined) {
     properties.push(["ReplayName", "StrProperty", title]);
@@ -33,25 +44,39 @@ export function replayBytes({ title, score = [0, 0], frames = 9000, goals = [] }
       ]),
     ],
     [
+      "HighLights",
+      "ArrayProperty",
+      // The game counts the goals among them.
+      [...goals.map(({ frame }) => frame), ...highlights].map((frame) => [
+        ["frame", "IntProperty", frame],
+        ["CarName", "NameProperty", "Car_TA_1"],
+      ]),
+    ],
+    [
       "PlayerStats",
       "ArrayProperty",
-      [
+      players.map(({ name, team, bot, score, goals, assists, saves, shots }) => [
         [
-          [
-            "PlayerID",
-            "StructProperty",
-            {
-              struct: "UniqueNetId",
-              properties: [
-                ["Uid", "QWordProperty", 76],
-                ["Dummy", "ByteProperty", 0],
-                ["Platform", "ByteProperty", "OnlinePlatform_Epic"],
-              ],
-            },
-          ],
-          ["bBot", "BoolProperty", false],
+          "PlayerID",
+          "StructProperty",
+          {
+            struct: "UniqueNetId",
+            properties: [
+              ["Uid", "QWordProperty", 76],
+              ["Dummy", "ByteProperty", 0],
+              ["Platform", "ByteProperty", "OnlinePlatform_Epic"],
+            ],
+          },
         ],
-      ],
+        ["Name", "StrProperty", name],
+        ["Team", "IntProperty", team],
+        ["Score", "IntProperty", score],
+        ["Goals", "IntProperty", goals],
+        ["Assists", "IntProperty", assists],
+        ["Saves", "IntProperty", saves],
+        ["Shots", "IntProperty", shots],
+        ["bBot", "BoolProperty", bot],
+      ]),
     ],
     ["RecordFPS", "FloatProperty", 30],
     ["MapName", "NameProperty", "Stadium_P"],

@@ -1,5 +1,6 @@
 /**
- * Reads the beginning of a `.replay` file: its name, score, length and goals.
+ * Reads the beginning of a `.replay` file: its name, score, length, goals,
+ * highlights and the statistics of its players.
  *
  * The format is not documented by the game. This follows what the community
  * knows of it, see https://docs.rs/boxcars. Only the header is read, so the
@@ -15,7 +16,25 @@ export interface ReplayHeader {
   frames: number;
   framesPerSecond: number;
   goals: { frame: number; player: string; team: number }[];
+  /** Frames that the game keeps as highlights, without the goals. It does not say of what. */
+  highlights: number[];
+  /** As they were at the end. */
+  players: PlayerResult[];
 }
+
+export interface PlayerResult {
+  name: string;
+  team: number;
+  bot: boolean;
+  score: number;
+  goals: number;
+  assists: number;
+  saves: number;
+  shots: number;
+}
+
+/** The lists that are read. The others are skipped. */
+const LISTS = ["Goals", "HighLights", "PlayerStats"];
 
 type Value = number | string | Properties[];
 type Properties = Map<string, Value>;
@@ -41,17 +60,34 @@ export function parseHeader(file: Buffer): ReplayHeader {
     const value = from.get(key);
     return typeof value === "string" && value !== "" ? value : null;
   };
-  const goals = found.get("Goals");
+  const list = (key: string) => {
+    const value = found.get(key);
+    return Array.isArray(value) ? value : [];
+  };
+  const goals = list("Goals").map((goal) => ({
+    frame: number(goal, "frame"),
+    player: text(goal, "PlayerName") ?? "",
+    team: number(goal, "PlayerTeam"),
+  }));
   return {
     title: text(found, "ReplayName"),
     map: text(found, "MapName"),
     score: [number(found, "Team0Score"), number(found, "Team1Score")],
     frames: number(found, "NumFrames"),
     framesPerSecond: number(found, "RecordFPS") || 30,
-    goals: (Array.isArray(goals) ? goals : []).map((goal) => ({
-      frame: number(goal, "frame"),
-      player: text(goal, "PlayerName") ?? "",
-      team: number(goal, "PlayerTeam"),
+    goals,
+    highlights: list("HighLights")
+      .map((highlight) => number(highlight, "frame"))
+      .filter((frame) => !goals.some((goal) => goal.frame === frame)),
+    players: list("PlayerStats").map((player) => ({
+      name: text(player, "Name") ?? "",
+      team: number(player, "Team"),
+      bot: number(player, "bBot") === 1,
+      score: number(player, "Score"),
+      goals: number(player, "Goals"),
+      assists: number(player, "Assists"),
+      saves: number(player, "Saves"),
+      shots: number(player, "Shots"),
     })),
   };
 }
@@ -106,7 +142,7 @@ class Reader {
       case "NameProperty":
         return this.text();
       case "ArrayProperty":
-        if (key === "Goals") {
+        if (LISTS.includes(key)) {
           const list: Properties[] = [];
           for (let left = this.int(); left > 0; left--) {
             list.push(this.properties());
@@ -114,10 +150,9 @@ class Reader {
           return list;
         }
         break;
-      // The size leaves out what comes before the value of these three.
+      // The size leaves out what comes before the value of these two, and a boolean.
       case "BoolProperty":
-        this.#skip(1);
-        break;
+        return this.#file.readUInt8(this.#skip(1));
       case "StructProperty":
         this.text();
         break;

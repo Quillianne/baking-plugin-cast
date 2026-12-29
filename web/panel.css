@@ -291,6 +291,14 @@ select {
   border-radius: 2px;
 }
 
+/* Smaller and neutral, so that the goals stand out. */
+#markers .highlight {
+  width: 8px;
+  min-height: 8px;
+  margin: 4px 0 0 -4px;
+  background: var(--quiet);
+}
+
 #position {
   width: 100%;
   margin: 0;
@@ -347,6 +355,34 @@ select {
 #moments .mark {
   border-radius: 2px;
   background: var(--accent);
+}
+
+#results summary {
+  cursor: pointer;
+}
+
+#results table {
+  width: 100%;
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+#results th,
+#results td {
+  padding: 5px 8px;
+  border-top: 1px solid var(--line);
+  text-align: right;
+}
+
+#results th:first-child {
+  text-align: left;
+}
+
+#results thead th {
+  border: 0;
+  font-weight: 400;
+  color: var(--quiet);
 }
 
 #lead {

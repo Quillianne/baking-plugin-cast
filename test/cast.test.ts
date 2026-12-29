@@ -228,6 +228,26 @@ test("takes the goals and the length from the file of the replay", async () => {
   assert.deepEqual(sent, [{ Command: "SeekReplay", Data: { Frame: 1350 } }]);
 });
 
+test("gives the highlights and the players of the file", async () => {
+  const players = [
+    { name: "Brioche", team: 0, bot: false, score: 420, goals: 1, assists: 0, saves: 2, shots: 3 },
+  ];
+  const goals = [{ frame: 1500, player: "Brioche", team: 0 }];
+  const file = replayBytes({ goals, highlights: [900], players });
+  const path = join(folder, "highlights.replay");
+  await writeFile(path, file);
+  const { cast, sent, show } = start();
+  show(replay(0, "highlights"));
+  assert.deepEqual(cast.timeline?.players, []);
+  while (cast.timeline?.seconds === null) await setTimeout(5);
+  assert.deepEqual(cast.timeline?.players, players);
+  const [first, second] = cast.timeline?.moments ?? [];
+  assert.deepEqual([first?.kind, first?.seconds, second?.kind], ["highlight", 30, "goal"]);
+  await cast.goToMoment({ id: first?.id ?? -1 });
+  assert.deepEqual(sent, [{ Command: "SeekReplay", Data: { Frame: 750 } }]);
+  await rm(path);
+});
+
 test("opens a replay by name, or by path outside of the game's folder", async () => {
   const other = await mkdtemp(join(tmpdir(), "cast-other-"));
   after(() => rm(other, { recursive: true }));

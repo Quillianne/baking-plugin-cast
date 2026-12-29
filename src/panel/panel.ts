@@ -33,6 +33,7 @@ let state: CastState = {
   speed: 1,
 };
 let timeline: Timeline | null = null;
+let highlights = true;
 
 function find<T extends HTMLElement = HTMLElement>(id: string): T {
   const element = document.getElementById(id);
@@ -260,6 +261,7 @@ function showPosition(match: Match | null): void {
 
 function momentName({ kind, player }: Moment): string {
   if (kind === "mark") return text.markName;
+  if (kind === "highlight") return text.highlight;
   return player ? text.goalBy(player) : text.goal;
 }
 
@@ -276,7 +278,9 @@ function placeMarkers(): void {
 }
 
 function showTimeline(): void {
-  const moments = timeline?.moments ?? [];
+  const all = timeline?.moments ?? [];
+  const moments = all.filter(({ kind }) => highlights || kind !== "highlight");
+  find("highlights-label").hidden = !all.some(({ kind }) => kind === "highlight");
   const markers = moments.map((moment) => {
     const marker = create("button", moment.kind);
     marker.title = `${clockText(moment.seconds)} ${momentName(moment)}`;
@@ -309,6 +313,30 @@ function showTimeline(): void {
   find("moments").replaceChildren(...items);
   placeMarkers();
 }
+
+/** Closed until it is asked for, since it tells how the match ends. */
+function showResults(): void {
+  const players = (timeline?.players ?? []).toSorted(
+    (a, b) => a.team - b.team || b.score - a.score,
+  );
+  find("results").hidden = players.length === 0;
+  find("players-results").replaceChildren(
+    ...players.map(({ name, team, bot, score, goals, assists, saves, shots }) => {
+      const row = create("tr");
+      const who = create("th");
+      const dot = create("span", "dot");
+      dot.style.setProperty("--team", teamColor(team));
+      who.scope = "row";
+      who.append(dot, bot ? `${name} (${text.bot})` : name);
+      const numbers = [score, goals, assists, saves, shots];
+      row.append(who, ...numbers.map((value) => create("td", "", String(value))));
+      return row;
+    }),
+  );
+}
+
+find<HTMLInputElement>("highlights").onchange = (event) =>
+  call("configure", { showHighlights: (event.target as HTMLInputElement).checked });
 
 slider.setAttribute("aria-label", text.position);
 slider.oninput = () => {
@@ -481,11 +509,19 @@ baking.watch<CastState>(`${CONTRACT}/state`, (next) => {
   showState();
 });
 baking.watch<Timeline | null>(`${CONTRACT}/timeline`, (next) => {
+  if (next?.title !== timeline?.title) find<HTMLDetailsElement>("results").open = false;
   timeline = next;
   showTimeline();
+  showResults();
   showState();
 });
-baking.watch<Settings>(`${CONTRACT}/settings`, ({ hideHud, leadSeconds, replayFolder }) => {
+baking.watch<Settings>(`${CONTRACT}/settings`, (settings) => {
+  const { hideHud, leadSeconds, replayFolder, showHighlights } = settings;
+  find<HTMLInputElement>("highlights").checked = showHighlights;
+  if (highlights !== showHighlights) {
+    highlights = showHighlights;
+    showTimeline();
+  }
   find<HTMLInputElement>("auto-hud").checked = hideHud;
   find<HTMLInputElement>("lead").value = String(leadSeconds);
   find<HTMLInputElement>("folder").value = replayFolder ?? "";

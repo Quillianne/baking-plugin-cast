@@ -29,7 +29,12 @@ export interface Outside {
   folders?: string[];
 }
 
-export const DEFAULT_SETTINGS: Settings = { hideHud: false, leadSeconds: 5, replayFolder: null };
+export const DEFAULT_SETTINGS: Settings = {
+  hideHud: false,
+  leadSeconds: 5,
+  replayFolder: null,
+  showHighlights: true,
+};
 
 const LISTED_REPLAYS = 50;
 const DEFAULT_FPS = 30;
@@ -111,6 +116,7 @@ export class Cast {
       seconds: this.#length(),
       framesPerSecond: this.#fps(),
       moments,
+      players: file?.header?.players ?? [],
     };
   }
 
@@ -238,7 +244,7 @@ export class Cast {
     if (!moment) {
       throw new Error("this moment does not exist any more");
     }
-    const lead = moment.kind === "goal" ? this.settings.leadSeconds : 0;
+    const lead = moment.kind === "mark" ? 0 : this.settings.leadSeconds;
     await this.#seekTo(moment.seconds - lead);
   }
 
@@ -412,6 +418,10 @@ export class Cast {
     for (const { frame, player, team } of file.header.goals) {
       const seconds = frame / file.header.framesPerSecond;
       this.#add({ kind: "goal", seconds, player: player || null, team });
+    }
+    for (const frame of file.header.highlights) {
+      const seconds = frame / file.header.framesPerSecond;
+      this.#add({ kind: "highlight", seconds, player: null, team: null });
     }
     this.#outside.changed("timeline");
   }

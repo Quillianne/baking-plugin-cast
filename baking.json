@@ -1,13 +1,13 @@
 {
   "id": "baking.cast",
   "name": "Cast",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "api": 1,
   "description": "Camera, pause, HUD and replay controls for casters.",
   "author": "Quillianne",
   "license": "GPL-3.0-or-later",
   "access": {
-    "files": "Reads the replays saved by the game, on this PC or on the linked one where it runs, to list them and find their goals. It never changes them."
+    "files": "Reads the replays saved by the game, on this PC or on the linked one where it runs, to list them and show their goals, highlights and statistics. It never changes them."
   },
   "logic": { "node": "dist/main.js" },
   "web": "dist/web",
