@@ -283,6 +283,49 @@ test("opens the replays of the PC where the game runs, not those of this one", a
   assert.deepEqual(cast.timeline?.moments, []);
 });
 
+/** What BakingCore gives when the game opens the replay again after a move. */
+const reopened = (key: string, changes: Partial<Match> = {}) =>
+  match({ key, perspective: "unknown", replayPosition: { seconds: 25, frame: 750 }, ...changes });
+
+test("moving in a replay does not close it, even if the game opens it again", async () => {
+  const { cast, sent, show } = start();
+  show(replay(20));
+  cast.addMark();
+  await cast.skip({ seconds: 5 });
+  // First without a word on the replay, then with its position.
+  show(null);
+  show(reopened("b", { replayPosition: null }));
+  assert.equal(cast.state.replay, false);
+  show(reopened("b"));
+  assert.equal(cast.state.replay, true);
+  assert.equal(cast.timeline?.title, "unknown");
+  assert.deepEqual(cast.timeline?.moments.map(({ kind }) => kind), ["mark"]);
+  // Again, this time from one state to the next.
+  show(reopened("c"));
+  await cast.skip({ seconds: 5 });
+  assert.equal(sent.length, 2);
+  assert.equal(cast.timeline?.moments.length, 1);
+  // The game may also give its name again.
+  show({ ...replay(30), key: "d" });
+  assert.equal(cast.timeline?.moments.length, 1);
+  show({ ...replay(0, "other"), key: "e" });
+  assert.deepEqual(cast.timeline?.moments, []);
+});
+
+test("a match after a replay is not a replay", async (context) => {
+  context.mock.timers.enable({ apis: ["Date"] });
+  const { cast, show } = start();
+  show(replay(20));
+  show(match({ key: "b" }));
+  assert.equal(cast.state.replay, false);
+  show(reopened("c", { perspective: "player" }));
+  assert.equal(cast.state.replay, false);
+  // The replay of a goal, much later.
+  context.mock.timers.tick(20_000);
+  show(reopened("b", { perspective: "spectator" }));
+  assert.equal(cast.state.replay, false);
+});
+
 test("a replay opened before the connection is still one", () => {
   const { cast, show } = start();
   const late = { joinedInProgress: true, replayPosition: { seconds: 8, frame: 240 } };
