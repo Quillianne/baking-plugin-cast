@@ -56,11 +56,14 @@ export class Casts {
       if (source !== THIS_PC && !this.#has(source)) this.#casts.delete(source);
     }
     let next = this.#source;
-    if (!this.#ready) {
+    if (this.#chosen !== null) {
+      // BakingCore may give the linked PCs a little after this one.
+      next = this.#chosen;
+    } else if (!this.#ready) {
       // Until the user chooses, the main match is a good start.
-      next = this.#chosen ?? sources.find(({ active }) => active)?.id ?? THIS_PC;
-      this.#ready = true;
+      next = sources.find(({ active }) => active)?.id ?? THIS_PC;
     }
+    this.#ready = true;
     this.#control(this.#has(next) ? next : THIS_PC);
   }
 
