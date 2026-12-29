@@ -12,6 +12,7 @@ import {
   type Target,
   type Timeline,
 } from "../contract.ts";
+import { Stillness } from "./still.ts";
 import { text, translatePage } from "./text.ts";
 
 const CONFIRM_MS = 3000;
@@ -82,23 +83,25 @@ function clockText(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
 
-function situation(match: Match | null): string {
+function situation(match: Match | null, paused: boolean): string {
   if (game?.connection !== "connected") return text.noGame;
   if (!match) return text.noMatch;
   const place = state.replay
     ? text.inReplay
     : { spectator: text.watching, player: text.playing, unknown: text.open }[match.perspective];
-  return match.paused ? `${place} · ${text.paused}` : place;
+  return paused ? `${place} · ${text.paused}` : place;
 }
 
 function showScore(match: Match | null): void {
   find("score").hidden = !match;
-  find("situation").textContent = situation(match);
   if (!match) return;
   for (const [number, id] of ["blue", "orange"].entries()) {
     const team = match.teams.find((team) => team.number === number);
     find(id).textContent = team ? `${team.name} ${team.score}` : "";
-    if (team) find(id).style.setProperty("--team", team.primaryColor);
+    // Kept while the game opens the replay again, when it gives no team.
+    if (team?.primaryColor) {
+      document.documentElement.style.setProperty(`--team-${number}`, team.primaryColor);
+    }
   }
   const { seconds, overtime } = match.clock;
   find("clock").textContent = `${overtime ? "+" : ""}${clockText(seconds)}`;
@@ -146,13 +149,12 @@ function addPlayer({ shortcut }: Player): HTMLButtonElement {
 
 function showPlayer(button: HTMLButtonElement, player: Player, followed: boolean): void {
   const car = "value" in player.car ? player.car.value : null;
-  const color = game?.match?.teams.find((team) => team.number === player.team)?.primaryColor;
   const [name, boost, gauge] = button.querySelectorAll("span");
   if (name) name.textContent = player.name;
   if (boost) boost.textContent = car ? String(Math.round(car.boost)) : "";
   if (gauge) gauge.hidden = !car;
   button.style.setProperty("--boost", `${car?.boost ?? 0}%`);
-  if (color) button.style.setProperty("--team", color);
+  button.style.setProperty("--team", teamColor(player.team));
   button.disabled = !state.camera;
   press(button, followed && state.camera);
 }
@@ -176,29 +178,44 @@ function stopConfirming(): void {
 }
 
 /** Pausing a live match by mistake is seen by everyone, so it takes two presses. */
-function togglePause(): void {
-  const paused = game?.match?.paused ?? false;
-  if (!paused && !state.replay && !confirming) {
+function pause(): void {
+  if (!state.replay && !confirming) {
     confirming = window.setTimeout(stopConfirming, CONFIRM_MS);
     showPause();
     return;
   }
   stopConfirming();
-  void call("setPaused", { paused: !paused });
+  void call("setPaused", { paused: true });
 }
 
+function resume(): void {
+  stopConfirming();
+  void call("setPaused", { paused: false });
+}
+
+const still = new Stillness();
+
+function isPaused(): boolean {
+  return still.isPaused(game?.match?.paused ?? false, performance.now());
+}
+
+/** Both are always offered, since the game does not always say that it is paused. */
 function showPause(): void {
+  const paused = isPaused();
   const button = find<HTMLButtonElement>("pause");
-  const label = button.querySelector("span");
-  const paused = game?.match?.paused ?? false;
   button.disabled = !state.match;
   button.classList.toggle("confirm", confirming !== 0);
-  if (label) {
-    label.textContent = paused ? text.resume : confirming ? text.confirmPause : text.pause;
-  }
+  button.textContent = confirming ? text.confirmPause : text.pause;
+  press(button, state.match && paused);
+  find<HTMLButtonElement>("resume").disabled = !state.match;
+  find("situation").textContent = situation(game?.match ?? null, paused);
 }
 
-find("pause").onclick = togglePause;
+// A replay that stands still sends nothing new.
+setInterval(showPause, 250);
+
+find("pause").onclick = pause;
+find("resume").onclick = resume;
 find("hud-show").onclick = () => call("setHud", { visible: true });
 find("hud-hide").onclick = () => call("setHud", { visible: false });
 find<HTMLInputElement>("auto-hud").onchange = (event) =>
@@ -222,8 +239,14 @@ function showTime(seconds: number): void {
 }
 
 function showPosition(match: Match | null): void {
-  const seconds = match?.replayPosition?.seconds;
-  if (!state.replay || seconds == null) return;
+  const position = match?.replayPosition;
+  if (!state.replay || !position) return;
+  // The moments are placed by frame, and the time of the game runs ahead of it.
+  const seconds =
+    position.frame !== null && timeline
+      ? position.frame / timeline.framesPerSecond
+      : position.seconds;
+  if (seconds === null) return;
   if (timeline?.seconds == null && seconds > furthest) {
     furthest = seconds;
     placeMarkers();
@@ -240,8 +263,9 @@ function momentName({ kind, player }: Moment): string {
   return player ? text.goalBy(player) : text.goal;
 }
 
+/** Follows the colors of the teams, which may come after the timeline. */
 function teamColor(team: number | null): string {
-  return game?.match?.teams.find(({ number }) => number === team)?.primaryColor ?? "";
+  return team === null ? "" : `var(--team-${team})`;
 }
 
 function placeMarkers(): void {
@@ -388,7 +412,7 @@ const keys: Record<string, () => unknown> = {
   b: () => call("followBall"),
   h: () => call("setHud", { visible: state.hud === false }),
   m: () => state.replay && call("addMark"),
-  " ": () => state.match && togglePause(),
+  " ": () => state.match && (isPaused() ? resume() : pause()),
   ArrowLeft: () => state.replay && call("skip", { seconds: -SKIP_SECONDS }),
   ArrowRight: () => state.replay && call("skip", { seconds: SKIP_SECONDS }),
   ArrowUp: () => state.replay && changeSpeed(1),
@@ -423,6 +447,8 @@ addEventListener("click", (event) => {
 
 function show(): void {
   const match = game?.match ?? null;
+  const position = state.replay ? match?.replayPosition : null;
+  still.see(position?.frame ?? position?.seconds ?? null, performance.now());
   showScore(match);
   showPlayers(match);
   showPause();
@@ -485,6 +511,8 @@ baking.watch<Target>(`${CONTRACT}/target`, (next) => {
   stopConfirming();
   picker.close();
   game = null;
+  document.documentElement.style.removeProperty("--team-0");
+  document.documentElement.style.removeProperty("--team-1");
   furthest = 0;
   show();
   stopFollowing?.();

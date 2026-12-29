@@ -36,7 +36,11 @@
       <section aria-labelledby="match-title">
         <h2 id="match-title" data-text="match"></h2>
         <div class="row">
-          <button id="pause"><span></span><kbd data-text="space"></kbd></button>
+          <div class="choices" role="group">
+            <button id="pause" data-text="pause"></button>
+            <button id="resume" data-text="resume"></button>
+          </div>
+          <kbd data-text="space"></kbd>
           <div class="choices" id="hud" role="group">
             <button id="hud-show" data-text="showHud"></button>
             <button id="hud-hide" data-text="hideHud"></button>

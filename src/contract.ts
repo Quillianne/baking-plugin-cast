@@ -30,6 +30,8 @@ export interface Moment {
 export interface Timeline {
   title: string | null;
   seconds: number | null;
+  /** Turns the frame that the game gives into the seconds used here. */
+  framesPerSecond: number;
   moments: Moment[];
 }
 
