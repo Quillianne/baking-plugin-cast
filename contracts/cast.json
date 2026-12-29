@@ -48,25 +48,44 @@
             "type": "object",
             "properties": {
               "id": { "type": "integer" },
-              "kind": { "enum": ["goal", "mark"] },
+              "kind": { "enum": ["goal", "highlight", "mark"], "description": "The game does not say what a highlight is." },
               "seconds": { "type": "number" },
               "player": { "type": ["string", "null"] },
               "team": { "type": ["integer", "null"] }
             },
             "required": ["id", "kind", "seconds", "player", "team"]
           }
+        },
+        "players": {
+          "description": "The players and their statistics at the end of the match. Empty when its file was not found.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "team": { "type": "integer" },
+              "bot": { "type": "boolean" },
+              "score": { "type": "integer" },
+              "goals": { "type": "integer" },
+              "assists": { "type": "integer" },
+              "saves": { "type": "integer" },
+              "shots": { "type": "integer" }
+            },
+            "required": ["name", "team", "bot", "score", "goals", "assists", "saves", "shots"]
+          }
         }
       },
-      "required": ["title", "seconds", "framesPerSecond", "moments"]
+      "required": ["title", "seconds", "framesPerSecond", "moments", "players"]
     },
     "settings": {
       "type": "object",
       "properties": {
         "hideHud": { "type": "boolean" },
         "leadSeconds": { "type": "number" },
-        "replayFolder": { "type": ["string", "null"] }
+        "replayFolder": { "type": ["string", "null"] },
+        "showHighlights": { "type": "boolean" }
       },
-      "required": ["hideHud", "leadSeconds", "replayFolder"]
+      "required": ["hideHud", "leadSeconds", "replayFolder", "showHighlights"]
     }
   },
   "functions": {
@@ -185,8 +204,9 @@
         "type": "object",
         "properties": {
           "hideHud": { "type": "boolean", "description": "Hide the HUD as soon as the camera can be moved." },
-          "leadSeconds": { "type": "number", "minimum": 0, "maximum": 30, "description": "How long before a goal to go back to." },
-          "replayFolder": { "type": ["string", "null"], "description": "One more folder of this PC to look for replays in." }
+          "leadSeconds": { "type": "number", "minimum": 0, "maximum": 30, "description": "How long before a goal or a highlight to go back to." },
+          "replayFolder": { "type": ["string", "null"], "description": "One more folder of this PC to look for replays in." },
+          "showHighlights": { "type": "boolean", "description": "Show the highlights on the bar of the panel. The timeline always has them." }
         },
         "additionalProperties": false
       }

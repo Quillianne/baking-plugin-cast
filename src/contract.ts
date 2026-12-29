@@ -1,6 +1,7 @@
 /** The types of `contracts/cast.json`. */
 
 import type { CameraView } from "@bakingcore/sdk";
+import type { PlayerResult } from "./replay-file.ts";
 
 export const CONTRACT = "baking.cast@1";
 
@@ -21,7 +22,7 @@ export interface Target {
 
 export interface Moment {
   id: number;
-  kind: "goal" | "mark";
+  kind: "goal" | "highlight" | "mark";
   seconds: number;
   player: string | null;
   team: number | null;
@@ -33,12 +34,15 @@ export interface Timeline {
   /** Turns the frame that the game gives into the seconds used here. */
   framesPerSecond: number;
   moments: Moment[];
+  /** At the end of the match. Empty when the file was not found. */
+  players: PlayerResult[];
 }
 
 export interface Settings {
   hideHud: boolean;
   leadSeconds: number;
   replayFolder: string | null;
+  showHighlights: boolean;
 }
 
 export interface ReplayChoice {

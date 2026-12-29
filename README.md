@@ -19,6 +19,10 @@ the HUD and the replays, through the game's official
   that it was already paused. In a replay, the panel sees it from the position.
 - **Goals of a replay** come from its file, so they are there before it is
   watched. If the file is not found, each goal is added once it was seen.
+- **Highlights** that the game kept in the file can be shown among the goals. It
+  does not say what they are, so they are only marked as highlights.
+- **The statistics of the players** at the end of the match are under the list of
+  goals, closed until you open them since they give away the result.
 - **When the game runs on [another PC](https://github.com/Quillianne/BakingCore/blob/main/docs/link.md)**,
   the replays are those saved there. That PC has to let this one control its game,
   and both need a BakingCore that knows how to show replays.
