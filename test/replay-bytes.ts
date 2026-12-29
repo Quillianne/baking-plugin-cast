@@ -1,6 +1,11 @@
-/** Writes the beginning of a `.replay` file, for the tests. */
+/** Writes the beginning of a `.replay` file as the game does, for the tests. */
 
-type Property = [key: string, type: string, value: number | string | boolean | Property[][]];
+type Property = [key: string, type: string, value: number | string | boolean | Property[][] | Struct];
+
+interface Struct {
+  struct: string;
+  properties: Property[];
+}
 
 export interface Sample {
   title?: string;
@@ -32,8 +37,18 @@ export function replayBytes({ title, score = [0, 0], frames = 9000, goals = [] }
       "ArrayProperty",
       [
         [
-          ["Platform", "ByteProperty", "OnlinePlatform"],
-          ["OnlineID", "QWordProperty", 76],
+          [
+            "PlayerID",
+            "StructProperty",
+            {
+              struct: "UniqueNetId",
+              properties: [
+                ["Uid", "QWordProperty", 76],
+                ["Dummy", "ByteProperty", 0],
+                ["Platform", "ByteProperty", "OnlinePlatform_Epic"],
+              ],
+            },
+          ],
           ["bBot", "BoolProperty", false],
         ],
       ],
@@ -68,33 +83,47 @@ function text(value: string): Buffer {
 
 function list(properties: Property[]): Buffer {
   const all = properties.map(([key, type, value]) =>
-    Buffer.concat([text(key), text(type), Buffer.alloc(8), content(type, value)]),
+    Buffer.concat([text(key), text(type), ...content(type, value)]),
   );
   return Buffer.concat([...all, text("None")]);
 }
 
-function content(type: string, value: Property[2]): Buffer {
+/** The size, a number that is always zero here, then the value. */
+function content(type: string, value: Property[2]): Buffer[] {
+  // What comes before the value of some types is not in their size.
+  const sized = (bytes: Buffer, before: Buffer = Buffer.alloc(0)) => [
+    int(bytes.length),
+    int(0),
+    before,
+    bytes,
+  ];
   if (Array.isArray(value)) {
-    return Buffer.concat([int(value.length), ...value.map(list)]);
+    return sized(Buffer.concat([int(value.length), ...value.map(list)]));
+  }
+  if (typeof value === "object") {
+    return sized(list(value.properties), text(value.struct));
   }
   switch (type) {
     case "FloatProperty": {
       const bytes = Buffer.alloc(4);
       bytes.writeFloatLE(Number(value));
-      return bytes;
+      return sized(bytes);
     }
     case "QWordProperty": {
       const bytes = Buffer.alloc(8);
       bytes.writeBigUInt64LE(BigInt(Number(value)));
-      return bytes;
+      return sized(bytes);
     }
     case "BoolProperty":
-      return Buffer.from([value ? 1 : 0]);
+      return sized(Buffer.alloc(0), Buffer.from([value ? 1 : 0]));
     case "ByteProperty":
-      return Buffer.concat([text(String(value)), text("OnlinePlatform_Epic")]);
+      // A plain number has no name for its values.
+      return typeof value === "number"
+        ? sized(Buffer.from([value]), text("None"))
+        : sized(text(String(value)), text("OnlinePlatform"));
     case "IntProperty":
-      return int(Number(value));
+      return sized(int(Number(value)));
     default:
-      return text(String(value));
+      return sized(text(String(value)));
   }
 }

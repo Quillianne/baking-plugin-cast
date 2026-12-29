@@ -20,6 +20,8 @@ translatePage();
 const baking = await connect();
 
 let game: GameState | null = null;
+/** The game runs on this PC. */
+let here = true;
 let state: CastState = {
   match: false,
   camera: false,
@@ -323,7 +325,16 @@ const search = find<HTMLInputElement>("search");
 let choices: ReplayChoice[] = [];
 
 async function listReplays(): Promise<void> {
-  choices = (await call<"listReplays", ReplayChoice[]>("listReplays")) ?? [];
+  let note = text.noReplay;
+  try {
+    choices = await baking.call<ReplayChoice[]>(`${CONTRACT}/listReplays`);
+  } catch (error) {
+    choices = [];
+    note = text.failed(error instanceof Error ? error.message : String(error));
+  }
+  find("no-replay").textContent = note;
+  // Another PC only opens the replays of its game.
+  find("folder-label").hidden = !here;
   showChoices();
 }
 
@@ -482,8 +493,9 @@ baking.watch<Settings>(`${CONTRACT}/settings`, ({ hideHud, leadSeconds, replayFo
   find<HTMLInputElement>("folder").value = replayFolder ?? "";
 });
 baking.game.onState(
-  (next) => {
+  (next, source) => {
     game = next;
+    here = source === "local";
     show();
   },
   { maxRate: 10 },

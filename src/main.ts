@@ -1,4 +1,4 @@
-import { connect } from "@bakingcore/sdk";
+import { BakingError, ErrorCode, connect } from "@bakingcore/sdk";
 import { Cast } from "./cast.ts";
 import { CONTRACT, type Settings } from "./contract.ts";
 
@@ -11,6 +11,18 @@ function report(error: Error): void {
   baking.log.error(error.message);
 }
 
+/** The SDK has no function for this yet. */
+async function ask<T>(method: string, params: Record<string, unknown>): Promise<T> {
+  try {
+    return (await baking.request(method, params)) as T;
+  } catch (error) {
+    if (error instanceof BakingError && error.code === ErrorCode.UnknownMethod) {
+      throw new Error("update BakingCore to open the replays of another PC");
+    }
+    throw error;
+  }
+}
+
 const cast = new Cast(
   {
     send: (command) => baking.game.send(command),
@@ -21,6 +33,10 @@ const cast = new Cast(
       }
     },
     warn: (message) => baking.log.warn(message),
+    replays: {
+      list: (source) => ask("replays.list", { source }),
+      header: (name, source) => ask("replays.header", { name, source }),
+    },
   },
   (await baking.storage.get<Partial<Settings>>("settings")) ?? {},
 );
@@ -60,6 +76,6 @@ for (const [name, action] of Object.entries(cast.shortcuts)) {
 for (const what of ["state", "timeline", "settings"] as const) {
   await baking.publish(`${CONTRACT}/${what}`, cast[what]);
 }
-baking.game.onState((state) => cast.update(state), { maxRate: STATES_PER_SECOND });
+baking.game.onState((state, source) => cast.update(state, source), { maxRate: STATES_PER_SECOND });
 baking.game.onEvent((event) => cast.event(event));
 await baking.ready();

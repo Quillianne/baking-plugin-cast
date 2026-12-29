@@ -17,6 +17,7 @@ import {
   type Settings,
   type Timeline,
 } from "./contract.ts";
+import { LinkedReplays, type ReplaySource } from "./linked-replays.ts";
 import { ReplayFolders, gameFolders, type SavedReplay } from "./replay-folder.ts";
 
 export interface Outside {
@@ -24,7 +25,9 @@ export interface Outside {
   /** Called after each change of what the plugin publishes. */
   changed(what: "state" | "timeline" | "settings"): void;
   warn(message: string): void;
-  /** Where the game saves its replays. */
+  /** The replays of a game that runs on another PC. */
+  replays: ReplaySource;
+  /** Where the game of this PC saves its replays. */
   folders?: string[];
 }
 
@@ -32,6 +35,13 @@ export const DEFAULT_SETTINGS: Settings = { hideHud: false, leadSeconds: 5, repl
 
 const LISTED_REPLAYS = 50;
 const DEFAULT_FPS = 30;
+/** How BakingCore calls the game of this PC. */
+export const THIS_PC = "local";
+/**
+ * Moving in a replay can make the game open it again as another match, without
+ * saying that it is a replay. One that follows this soon is taken for the same.
+ */
+const REOPENING_MS = 15_000;
 /** The state takes a moment to show the effect of a command. */
 const COMMAND_DELAY_MS = 1000;
 
@@ -43,6 +53,7 @@ type StoredMoment = Moment & {
 interface OpenReplay {
   /** Tells one replay from the next. */
   key: string;
+  fileName: string | null;
   file: SavedReplay | null;
   moments: StoredMoment[];
 }
@@ -52,6 +63,9 @@ export class Cast {
   readonly #outside: Outside;
   readonly #gameFolders: string[];
   readonly #replays = new ReplayFolders();
+  readonly #linkedReplays: LinkedReplays;
+  /** The game followed, which may run on another PC. */
+  #source = THIS_PC;
   #match: Match | null = null;
   #matchKey: string | null = null;
   #hud: boolean | null = null;
@@ -60,6 +74,10 @@ export class Cast {
   /** The match in which the HUD was hidden without being asked again. */
   #hudHiddenFor: string | null = null;
   #replay: OpenReplay | null = null;
+  /** The replay that was just closed, in case the game opens it again. */
+  #closed: { replay: OpenReplay; at: number } | null = null;
+  /** The match that carries on with a replay, although the game does not say so. */
+  #reopenedAs: string | null = null;
   #lastSeek: { seconds: number; at: number } | null = null;
   #lastPause: { paused: boolean; at: number } | null = null;
   #nextId = 1;
@@ -67,6 +85,7 @@ export class Cast {
 
   constructor(outside: Outside, settings: Partial<Settings> = {}) {
     this.#outside = outside;
+    this.#linkedReplays = new LinkedReplays(outside.replays);
     this.#gameFolders = outside.folders ?? gameFolders();
     this.settings = { ...DEFAULT_SETTINGS, ...settings };
   }
@@ -75,7 +94,7 @@ export class Cast {
     return {
       match: this.#match !== null,
       camera: this.#match !== null && this.#match.perspective !== "player",
-      replay: this.#match !== null && isReplay(this.#match),
+      replay: this.#inReplay(),
       hud: this.#hud,
       view: this.#view,
       speed: this.#speed,
@@ -86,15 +105,16 @@ export class Cast {
     if (!this.#replay) {
       return null;
     }
-    const { file, moments } = this.#replay;
+    const { file, fileName, moments } = this.#replay;
     return {
-      title: file?.header?.title ?? this.#match?.savedReplay?.fileName ?? null,
+      title: file?.header?.title ?? fileName,
       seconds: this.#length(),
       moments: moments.map(({ frame: _, ...moment }) => moment),
     };
   }
 
-  update({ match }: GameState): void {
+  update({ match }: GameState, source = THIS_PC): void {
+    this.#source = source;
     this.#match = match;
     // After a cut in the connection, the same match keeps what was asked.
     if (match && match.key !== this.#matchKey) {
@@ -166,10 +186,12 @@ export class Cast {
   }
 
   async listReplays(): Promise<ReplayChoice[]> {
-    const replays = await this.#replays.list(this.#folders(), LISTED_REPLAYS);
+    const replays = this.#isLinked()
+      ? await this.#linkedReplays.list(this.#source, LISTED_REPLAYS)
+      : await this.#replays.list(this.#folders(), LISTED_REPLAYS);
     return replays.map(({ file, path, savedAt, header }) => ({
       // The game finds by name only what is in its own folder.
-      file: this.#gameFolders.includes(dirname(path)) ? file : path,
+      file: path === null || this.#gameFolders.includes(dirname(path)) ? file : path,
       name: header?.title ?? file,
       savedAt,
       score: header?.score ?? null,
@@ -179,6 +201,9 @@ export class Cast {
 
   async loadReplay({ file }: Inputs["loadReplay"]): Promise<void> {
     const isPath = /[\\/]/.test(file);
+    if (isPath && this.#isLinked()) {
+      throw new Error("the game runs on another PC, which only opens its own replays");
+    }
     const Data = isPath ? { Path: file } : { FileName: file };
     await this.#outside.send({ Command: "LoadReplay", Data });
   }
@@ -311,6 +336,11 @@ export class Cast {
     return this.#match?.paused ?? false;
   }
 
+  /** The game runs on another PC, so the files of this one are of no use. */
+  #isLinked(): boolean {
+    return this.#source !== THIS_PC;
+  }
+
   #folders(): string[] {
     const { replayFolder } = this.settings;
     return replayFolder ? [...this.#gameFolders, replayFolder] : this.#gameFolders;
@@ -353,19 +383,48 @@ export class Cast {
     }
   }
 
+  #inReplay(): boolean {
+    const match = this.#match;
+    return match !== null && (isReplay(match) || match.key === this.#reopenedAs);
+  }
+
+  /** The replay open a moment ago, or still open. */
+  #lastReplay(): OpenReplay | null {
+    if (this.#replay) {
+      return this.#replay;
+    }
+    const closed = this.#closed;
+    return closed && Date.now() - closed.at < REOPENING_MS ? closed.replay : null;
+  }
+
   #followReplay(): void {
-    if (!this.#match || !isReplay(this.#match)) {
+    const match = this.#match;
+    if (match?.replayPosition && match.perspective !== "player" && this.#lastReplay()) {
+      this.#reopenedAs = match.key;
+    }
+    if (!match || !this.#inReplay()) {
       if (this.#replay) {
+        this.#closed = { replay: this.#replay, at: Date.now() };
         this.#replay = null;
         this.#lastSeek = null;
         this.#outside.changed("timeline");
       }
       return;
     }
-    const { savedReplay, key } = this.#match;
-    const replayKey = `${key} ${savedReplay?.fileName ?? ""}`;
+    const fileName = match.savedReplay?.fileName ?? null;
+    const replayKey = `${match.key} ${fileName ?? ""}`;
     if (this.#replay?.key !== replayKey) {
-      this.#replay = { key: replayKey, file: null, moments: [] };
+      const last = this.#lastReplay();
+      if (last && (fileName === null || fileName === last.fileName)) {
+        // The same one again, with its marks.
+        last.key = replayKey;
+        if (this.#replay !== last) {
+          this.#replay = last;
+          this.#outside.changed("timeline");
+        }
+        return;
+      }
+      this.#replay = { key: replayKey, fileName, file: null, moments: [] };
       this.#lastSeek = null;
       this.#outside.changed("timeline");
       void this.#findFile(this.#replay);
@@ -374,11 +433,13 @@ export class Cast {
 
   /** The file gives the goals and the length before the replay is watched. */
   async #findFile(replay: OpenReplay): Promise<void> {
-    const name = this.#match?.savedReplay?.fileName;
+    const name = replay.fileName;
     if (!name) {
       return;
     }
-    const file = await this.#replays.find(this.#folders(), name);
+    const file = this.#isLinked()
+      ? await this.#linkedReplays.find(this.#source, name)
+      : await this.#replays.find(this.#folders(), name);
     // Another replay may have been opened in the meantime.
     if (!file?.header || this.#replay !== replay) {
       return;
@@ -398,7 +459,7 @@ export class Cast {
     if (
       this.settings.hideHud &&
       match &&
-      (match.perspective === "spectator" || isReplay(match)) &&
+      (match.perspective === "spectator" || this.#inReplay()) &&
       this.#hudHiddenFor !== match.key
     ) {
       this.#hudHiddenFor = match.key;

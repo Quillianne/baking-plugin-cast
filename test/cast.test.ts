@@ -7,6 +7,7 @@ import { setImmediate, setTimeout } from "node:timers/promises";
 import type { Command, GameEvent, Match } from "@bakingcore/sdk";
 import { Cast } from "../src/cast.ts";
 import type { Settings } from "../src/contract.ts";
+import type { ReplaySource } from "../src/linked-replays.ts";
 import { replayBytes } from "./replay-bytes.ts";
 
 const folder = await mkdtemp(join(tmpdir(), "cast-"));
@@ -42,7 +43,7 @@ function goal(name: string | null): GameEvent {
   } as GameEvent;
 }
 
-function start(settings: Partial<Settings> = {}) {
+function start(settings: Partial<Settings> = {}, replays: Partial<ReplaySource> = {}) {
   const sent: Command[] = [];
   const changes: string[] = [];
   const cast = new Cast(
@@ -51,10 +52,16 @@ function start(settings: Partial<Settings> = {}) {
       changed: (what) => changes.push(what),
       warn: (message) => assert.fail(message),
       folders: [folder],
+      replays: {
+        list: async () => assert.fail("the game is on this PC"),
+        header: async () => assert.fail("the game is on this PC"),
+        ...replays,
+      },
     },
     settings,
   );
-  const show = (open: Match | null) => cast.update({ connection: "connected", match: open });
+  const show = (open: Match | null, source?: string) =>
+    cast.update({ connection: "connected", match: open }, source);
   return { cast, sent, changes, show };
 }
 
@@ -227,6 +234,96 @@ test("opens a replay by name, or by path outside of the game's folder", async ()
     { Command: "LoadReplay", Data: { Path: join(other, "away.replay") } },
     { Command: "LoadReplay", Data: { FileName: "final" } },
   ]);
+});
+
+test("opens the replays of the PC where the game runs, not those of this one", async () => {
+  await writeFile(join(folder, "here.replay"), replayBytes({ title: "Here" }));
+  const goals = [{ frame: 600, player: "Brioche", team: 0 }];
+  const files: Record<string, Buffer> = {
+    there: replayBytes({ title: "There", score: [1, 0], goals }),
+    broken: Buffer.from("not a replay"),
+  };
+  const asked: string[] = [];
+  const { cast, sent, show } = start(
+    { replayFolder: folder },
+    {
+      list: async (source) => {
+        assert.equal(source, "pc-1");
+        return Object.keys(files).map((name) => ({ name, savedAt: 1000 }));
+      },
+      header: async (name) => {
+        asked.push(name);
+        const file = files[name.toLowerCase()];
+        if (!file) throw new Error("there is no such replay");
+        return file.toString("base64");
+      },
+    },
+  );
+  show(null, "pc-1");
+  const choices = await cast.listReplays();
+  assert.deepEqual(
+    choices.map(({ file, name, score }) => [file, name, score]),
+    [
+      ["there", "There", [1, 0]],
+      ["broken", "broken", null],
+    ],
+  );
+  await cast.listReplays();
+  assert.deepEqual(asked, ["there", "broken", "broken"], "a header is kept once received");
+  await cast.loadReplay({ file: "there" });
+  await assert.rejects(cast.loadReplay({ file: join(folder, "here.replay") }), /another PC/);
+  assert.deepEqual(sent, [{ Command: "LoadReplay", Data: { FileName: "there" } }]);
+
+  show(replay(5, "There"), "pc-1");
+  while (cast.timeline?.seconds === null) await setTimeout(5);
+  assert.deepEqual([cast.timeline?.title, cast.timeline?.moments.length], ["There", 1]);
+  // The goals are then added as they are seen.
+  show(replay(5, "gone"), "pc-1");
+  await setImmediate();
+  assert.deepEqual(cast.timeline?.moments, []);
+});
+
+/** What BakingCore gives when the game opens the replay again after a move. */
+const reopened = (key: string, changes: Partial<Match> = {}) =>
+  match({ key, perspective: "unknown", replayPosition: { seconds: 25, frame: 750 }, ...changes });
+
+test("moving in a replay does not close it, even if the game opens it again", async () => {
+  const { cast, sent, show } = start();
+  show(replay(20));
+  cast.addMark();
+  await cast.skip({ seconds: 5 });
+  // First without a word on the replay, then with its position.
+  show(null);
+  show(reopened("b", { replayPosition: null }));
+  assert.equal(cast.state.replay, false);
+  show(reopened("b"));
+  assert.equal(cast.state.replay, true);
+  assert.equal(cast.timeline?.title, "unknown");
+  assert.deepEqual(cast.timeline?.moments.map(({ kind }) => kind), ["mark"]);
+  // Again, this time from one state to the next.
+  show(reopened("c"));
+  await cast.skip({ seconds: 5 });
+  assert.equal(sent.length, 2);
+  assert.equal(cast.timeline?.moments.length, 1);
+  // The game may also give its name again.
+  show({ ...replay(30), key: "d" });
+  assert.equal(cast.timeline?.moments.length, 1);
+  show({ ...replay(0, "other"), key: "e" });
+  assert.deepEqual(cast.timeline?.moments, []);
+});
+
+test("a match after a replay is not a replay", async (context) => {
+  context.mock.timers.enable({ apis: ["Date"] });
+  const { cast, show } = start();
+  show(replay(20));
+  show(match({ key: "b" }));
+  assert.equal(cast.state.replay, false);
+  show(reopened("c", { perspective: "player" }));
+  assert.equal(cast.state.replay, false);
+  // The replay of a goal, much later.
+  context.mock.timers.tick(20_000);
+  show(reopened("b", { perspective: "spectator" }));
+  assert.equal(cast.state.replay, false);
 });
 
 test("a replay opened before the connection is still one", () => {

@@ -17,7 +17,7 @@ export interface ReplayHeader {
   goals: { frame: number; player: string; team: number }[];
 }
 
-type Value = number | bigint | string | boolean | null | Properties[];
+type Value = number | string | Properties[];
 type Properties = Map<string, Value>;
 
 /** Bytes to read before the header: its size, then a checksum. */
@@ -78,50 +78,66 @@ class Reader {
     return this.#file.toString(encoding, start, start + bytes).replace(/\0+$/, "");
   }
 
+  /**
+   * Each value comes with its size, so those that are of no use here are skipped
+   * without knowing their format, which changes with the game.
+   */
   properties(): Properties {
     const found: Properties = new Map();
     for (let key = this.text(); key !== "None"; key = this.text()) {
       const type = this.text();
-      this.#skip(8);
-      found.set(key, this.#value(type));
+      const size = this.int();
+      this.#skip(4);
+      const value = this.#value(key, type, size);
+      if (value !== undefined) {
+        found.set(key, value);
+      }
     }
     return found;
   }
 
-  #value(type: string): Value {
+  #value(key: string, type: string, size: number): Value | undefined {
     switch (type) {
       case "IntProperty":
         return this.int();
       case "FloatProperty":
         return this.#file.readFloatLE(this.#skip(4));
-      case "QWordProperty":
-        return this.#file.readBigUInt64LE(this.#skip(8));
-      case "BoolProperty":
-        return this.#file.readUInt8(this.#skip(1)) === 1;
       case "StrProperty":
       case "NameProperty":
         return this.text();
+      case "ArrayProperty":
+        if (key === "Goals") {
+          const list: Properties[] = [];
+          for (let left = this.int(); left > 0; left--) {
+            list.push(this.properties());
+          }
+          return list;
+        }
+        break;
+      // The size leaves out what comes before the value of these three.
+      case "BoolProperty":
+        this.#skip(1);
+        break;
+      case "StructProperty":
+        this.text();
+        break;
       case "ByteProperty": {
         const kind = this.text();
-        const alone = kind === "OnlinePlatform_Steam" || kind === "OnlinePlatform_PS4";
-        return alone ? null : this.text();
-      }
-      case "ArrayProperty": {
-        const list: Properties[] = [];
-        for (let left = this.int(); left > 0; left--) {
-          list.push(this.properties());
+        // Old replays give the value alone.
+        if (kind === "OnlinePlatform_Steam" || kind === "OnlinePlatform_PS4") {
+          return undefined;
         }
-        return list;
+        break;
       }
-      default:
-        throw new Error(`unknown property type ${type}`);
     }
+    this.#skip(size);
+    return undefined;
   }
 
   /** Moves forward, and gives the position before that. */
   #skip(bytes: number): number {
     const start = this.#at;
-    if (start + bytes > this.#file.length) {
+    if (bytes < 0 || start + bytes > this.#file.length) {
       throw new Error("the header is cut short");
     }
     this.#at = start + bytes;

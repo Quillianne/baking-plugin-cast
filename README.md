@@ -17,6 +17,9 @@ the HUD and the replays, through the game's official
   everyone.
 - **Goals of a replay** come from its file, so they are there before it is
   watched. If the file is not found, each goal is added once it was seen.
+- **When the game runs on [another PC](https://github.com/Quillianne/BakingCore/blob/main/docs/link.md)**,
+  the replays are those saved there. That PC has to let this one control its game,
+  and both need a BakingCore that knows how to show replays.
 - **The HUD can hide by itself** at each match, never while you play.
 
 The panel is in English or in French.
@@ -88,7 +91,8 @@ to be seen with Rocket League:
 
 - whether the game shows the HUD again by itself between two matches;
 - which name the game gives to a replay, and whether it is that of its file;
-- real replay files, whose format the game does not document;
+- replay files of other versions of the game, whose format is not documented. One of
+  December 2026 was read well;
 - whether an online match can be paused, and by whom;
 - whether the shortcuts reach the app while the game is in front;
 - the highest speed that a replay accepts.
