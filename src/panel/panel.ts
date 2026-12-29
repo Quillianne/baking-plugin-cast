@@ -419,35 +419,6 @@ addEventListener("click", (event) => {
   if (event.detail > 0) button?.blur();
 });
 
-// Shortcuts that work whichever window is in front
-
-/** Written `Control+Alt+KeyP` by the app. */
-function keyNames(keys: string): string[] {
-  return keys
-    .split("+")
-    .map((key) => text.keys[key as keyof typeof text.keys] ?? key.replace(/^(Key|Digit)/, ""));
-}
-
-baking.shortcuts.watch((shortcuts) => {
-  const order = Object.keys(text.shortcuts);
-  shortcuts.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
-  const rows = shortcuts.map(({ name, title, keys, works }) => {
-    const row = create("li");
-    const label = text.shortcuts[name as keyof typeof text.shortcuts] ?? title;
-    row.append(create("span", "", label));
-    if (keys === null) {
-      row.append(create("span", "note", text.noKeys));
-    } else {
-      const combination = create("span", "keys");
-      combination.append(...keyNames(keys).map((key) => create("kbd", "", key)));
-      row.append(combination);
-      if (!works) row.append(create("span", "taken", text.keysTaken));
-    }
-    return row;
-  });
-  find("shortcuts").replaceChildren(...rows);
-});
-
 // Following
 
 function show(): void {

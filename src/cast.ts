@@ -8,8 +8,6 @@
 import { dirname } from "node:path";
 import type { Command, GameEvent, GameState, Match } from "@bakingcore/sdk";
 import {
-  SKIP_SECONDS,
-  nextSpeed,
   type CastState,
   type Inputs,
   type Moment,
@@ -80,7 +78,6 @@ export class Cast {
   /** The match that carries on with a replay, although the game does not say so. */
   #reopenedAs: string | null = null;
   #lastSeek: { seconds: number; at: number } | null = null;
-  #lastPause: { paused: boolean; at: number } | null = null;
   #nextId = 1;
   #published = "";
 
@@ -183,7 +180,6 @@ export class Cast {
   async setPaused({ paused }: Inputs["setPaused"]): Promise<void> {
     this.#needMatch();
     await this.#outside.send({ Command: "SetMatchPaused", Data: { bPaused: paused } });
-    this.#lastPause = { paused, at: Date.now() };
   }
 
   async setHud({ visible }: Inputs["setHud"]): Promise<void> {
@@ -273,46 +269,6 @@ export class Cast {
     }
   }
 
-  /**
-   * What each shortcut of `baking.json` does. Its keys are pressed on purpose, so
-   * a pause needs no second press.
-   */
-  readonly shortcuts: Record<string, () => Promise<void> | void> = {
-    pause: () => this.setPaused({ paused: !this.#paused() }),
-    hud: () => this.setHud({ visible: this.#hud === false }),
-    mark: () => this.addMark(),
-    ball: () => this.followBall(),
-    nextPlayer: () => this.#changePlayer(1),
-    previousPlayer: () => this.#changePlayer(-1),
-    back: () => this.skip({ seconds: -SKIP_SECONDS }),
-    forward: () => this.skip({ seconds: SKIP_SECONDS }),
-    slower: () => this.#changeSpeed(-1),
-    faster: () => this.#changeSpeed(1),
-  };
-
-  /** In the order of the shortcuts of the game, and round again after the last. */
-  async #changePlayer(step: 1 | -1): Promise<void> {
-    const { players, target } = this.#needCamera();
-    const order = players
-      .filter(({ team }) => team !== null)
-      .map(({ shortcut }) => shortcut)
-      .sort((a, b) => a - b);
-    const current = order.indexOf(target?.shortcut ?? -1);
-    const next = current === -1 && step === -1 ? -1 : current + step;
-    const shortcut = order.at(next % order.length);
-    if (shortcut !== undefined) {
-      await this.followPlayer({ shortcut });
-    }
-  }
-
-  async #changeSpeed(step: 1 | -1): Promise<void> {
-    this.#needReplay();
-    const speed = nextSpeed(this.#speed, step);
-    if (speed !== undefined) {
-      await this.setSpeed({ speed });
-    }
-  }
-
   #needMatch(): Match {
     if (!this.#match) {
       throw new Error("no match is open");
@@ -333,14 +289,6 @@ export class Cast {
       throw new Error("no replay is open");
     }
     return this.#replay;
-  }
-
-  /** Right after a command, this is what was asked. */
-  #paused(): boolean {
-    if (this.#lastPause && Date.now() - this.#lastPause.at < COMMAND_DELAY_MS) {
-      return this.#lastPause.paused;
-    }
-    return this.#match?.paused ?? false;
   }
 
   /** The game runs on another PC, so the files of this one are of no use. */

@@ -22,23 +22,12 @@ the HUD and the replays, through the game's official
   and both need a BakingCore that knows how to show replays.
 - **With several PCs linked**, the panel shows which one it controls, and lets you
   change it. This does not follow the main match of the app, so that a pause never
-  goes to the wrong game. The shortcuts act on the same PC as the panel.
+  goes to the wrong game.
 - **The HUD can hide by itself** at each match, never while you play.
 
 The panel is in English or in French.
 
 ## Keyboard
-
-These shortcuts work whichever window is in front, so also from inside the game.
-Change them, or choose keys for the others, on the page of the plugin in the app.
-
-| Shortcut | Keys at first |
-| --- | --- |
-| Pause or resume, in one press | `Ctrl` `Alt` `P` |
-| Hide or show the HUD | `Ctrl` `Alt` `H` |
-| Mark this moment of the replay | `Ctrl` `Alt` `M` |
-| Follow the ball, the next or the previous player | none |
-| Move by 5 seconds, slow down or speed up the replay | none |
 
 While the panel has the focus, single keys are enough:
 
@@ -100,7 +89,6 @@ to be seen with Rocket League:
 - replay files of other versions of the game, whose format is not documented. One of
   December 2026 was read well;
 - whether an online match can be paused, and by whom;
-- whether the shortcuts reach the app while the game is in front;
 - the highest speed that a replay accepts.
 
 The game never says what the camera view, the HUD or the speed are. The panel

@@ -14,17 +14,5 @@
   "pages": {
     "controls": { "kind": "panel", "title": "Cast", "file": "index.html" }
   },
-  "shortcuts": {
-    "pause": { "title": { "en": "Pause or resume", "fr": "Mettre en pause ou reprendre" }, "default": "Control+Alt+KeyP" },
-    "hud": { "title": { "en": "Hide or show the HUD", "fr": "Masquer ou afficher le HUD" }, "default": "Control+Alt+KeyH" },
-    "mark": { "title": { "en": "Mark this moment of the replay", "fr": "Marquer ce moment du replay" }, "default": "Control+Alt+KeyM" },
-    "ball": { "title": { "en": "Follow the ball", "fr": "Suivre la balle" } },
-    "nextPlayer": { "title": { "en": "Follow the next player", "fr": "Suivre le joueur suivant" } },
-    "previousPlayer": { "title": { "en": "Follow the previous player", "fr": "Suivre le joueur précédent" } },
-    "back": { "title": { "en": "Go back 5 seconds in the replay", "fr": "Reculer de 5 secondes dans le replay" } },
-    "forward": { "title": { "en": "Go forward 5 seconds in the replay", "fr": "Avancer de 5 secondes dans le replay" } },
-    "slower": { "title": { "en": "Slow the replay down", "fr": "Ralentir le replay" } },
-    "faster": { "title": { "en": "Speed the replay up", "fr": "Accélérer le replay" } }
-  },
   "provides": ["contracts/cast.json"]
 }
