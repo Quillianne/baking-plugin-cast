@@ -7,7 +7,7 @@
   "author": "Quillianne",
   "license": "GPL-3.0-or-later",
   "access": {
-    "files": "Reads the replays saved by the game, on this PC or on the linked one where it runs, to list them and find their goals. It never changes them."
+    "files": "Reads the replays saved by the game, on this PC or on the linked one where it runs, to list them and show their goals, highlights and statistics. It never changes them."
   },
   "logic": { "node": "dist/main.js" },
   "web": "dist/web",
