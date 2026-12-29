@@ -20,6 +20,9 @@ the HUD and the replays, through the game's official
 - **When the game runs on [another PC](https://github.com/Quillianne/BakingCore/blob/main/docs/link.md)**,
   the replays are those saved there. That PC has to let this one control its game,
   and both need a BakingCore that knows how to show replays.
+- **With several PCs linked**, the panel shows which one it controls, and lets you
+  change it. This does not follow the main match of the app, so that a pause never
+  goes to the wrong game. The shortcuts act on the same PC as the panel.
 - **The HUD can hide by itself** at each match, never while you play.
 
 The panel is in English or in French.
@@ -55,10 +58,13 @@ A Stream Deck plugin, for example, can call the same functions as the panel. The
 are described in [`contracts/cast.json`](contracts/cast.json):
 
 ```js
-// In baking.json: "uses": { "baking.cast": "1.0" }
+// In baking.json: "uses": { "baking.cast": "1.1" }
 await baking.call("baking.cast@1/followPlayer", { shortcut: 3 });
 baking.watch("baking.cast@1/state", ({ camera, hud }) => { /* ... */ });
 ```
+
+The functions act on one PC, the target. `target` gives it, with the others that can
+be chosen with `setTarget`.
 
 A call fails with a reason when the game would ignore it, such as moving the
 camera while playing.
