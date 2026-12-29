@@ -12,6 +12,7 @@ import {
   type Target,
   type Timeline,
 } from "../contract.ts";
+import { Stillness } from "./still.ts";
 import { text, translatePage } from "./text.ts";
 
 const CONFIRM_MS = 3000;
@@ -82,18 +83,17 @@ function clockText(seconds: number): string {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
 
-function situation(match: Match | null): string {
+function situation(match: Match | null, paused: boolean): string {
   if (game?.connection !== "connected") return text.noGame;
   if (!match) return text.noMatch;
   const place = state.replay
     ? text.inReplay
     : { spectator: text.watching, player: text.playing, unknown: text.open }[match.perspective];
-  return match.paused ? `${place} · ${text.paused}` : place;
+  return paused ? `${place} · ${text.paused}` : place;
 }
 
 function showScore(match: Match | null): void {
   find("score").hidden = !match;
-  find("situation").textContent = situation(match);
   if (!match) return;
   for (const [number, id] of ["blue", "orange"].entries()) {
     const team = match.teams.find((team) => team.number === number);
@@ -178,29 +178,44 @@ function stopConfirming(): void {
 }
 
 /** Pausing a live match by mistake is seen by everyone, so it takes two presses. */
-function togglePause(): void {
-  const paused = game?.match?.paused ?? false;
-  if (!paused && !state.replay && !confirming) {
+function pause(): void {
+  if (!state.replay && !confirming) {
     confirming = window.setTimeout(stopConfirming, CONFIRM_MS);
     showPause();
     return;
   }
   stopConfirming();
-  void call("setPaused", { paused: !paused });
+  void call("setPaused", { paused: true });
 }
 
+function resume(): void {
+  stopConfirming();
+  void call("setPaused", { paused: false });
+}
+
+const still = new Stillness();
+
+function isPaused(): boolean {
+  return still.isPaused(game?.match?.paused ?? false, performance.now());
+}
+
+/** Both are always offered, since the game does not always say that it is paused. */
 function showPause(): void {
+  const paused = isPaused();
   const button = find<HTMLButtonElement>("pause");
-  const label = button.querySelector("span");
-  const paused = game?.match?.paused ?? false;
   button.disabled = !state.match;
   button.classList.toggle("confirm", confirming !== 0);
-  if (label) {
-    label.textContent = paused ? text.resume : confirming ? text.confirmPause : text.pause;
-  }
+  button.textContent = confirming ? text.confirmPause : text.pause;
+  press(button, state.match && paused);
+  find<HTMLButtonElement>("resume").disabled = !state.match;
+  find("situation").textContent = situation(game?.match ?? null, paused);
 }
 
-find("pause").onclick = togglePause;
+// A replay that stands still sends nothing new.
+setInterval(showPause, 250);
+
+find("pause").onclick = pause;
+find("resume").onclick = resume;
 find("hud-show").onclick = () => call("setHud", { visible: true });
 find("hud-hide").onclick = () => call("setHud", { visible: false });
 find<HTMLInputElement>("auto-hud").onchange = (event) =>
@@ -397,7 +412,7 @@ const keys: Record<string, () => unknown> = {
   b: () => call("followBall"),
   h: () => call("setHud", { visible: state.hud === false }),
   m: () => state.replay && call("addMark"),
-  " ": () => state.match && togglePause(),
+  " ": () => state.match && (isPaused() ? resume() : pause()),
   ArrowLeft: () => state.replay && call("skip", { seconds: -SKIP_SECONDS }),
   ArrowRight: () => state.replay && call("skip", { seconds: SKIP_SECONDS }),
   ArrowUp: () => state.replay && changeSpeed(1),
@@ -432,6 +447,8 @@ addEventListener("click", (event) => {
 
 function show(): void {
   const match = game?.match ?? null;
+  const position = state.replay ? match?.replayPosition : null;
+  still.see(position?.frame ?? position?.seconds ?? null, performance.now());
   showScore(match);
   showPlayers(match);
   showPause();

@@ -161,7 +161,7 @@ button[aria-pressed="true"] {
 }
 
 #pause {
-  min-width: 210px;
+  min-width: 165px;
 }
 
 #pause.confirm {

@@ -15,6 +15,8 @@ the HUD and the replays, through the game's official
 
 - **Pausing a live match from the panel takes two presses**, since a mistake would be seen by
   everyone.
+- **Pause and resume are two buttons**, always there, since the game does not say
+  that it was already paused. In a replay, the panel sees it from the position.
 - **Goals of a replay** come from its file, so they are there before it is
   watched. If the file is not found, each goal is added once it was seen.
 - **When the game runs on [another PC](https://github.com/Quillianne/BakingCore/blob/main/docs/link.md)**,
