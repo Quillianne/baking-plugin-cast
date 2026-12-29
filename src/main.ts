@@ -1,6 +1,7 @@
 import { BakingError, ErrorCode, connect } from "@bakingcore/sdk";
 import { Casts } from "./casts.ts";
 import { CONTRACT, type Inputs, type Settings } from "./contract.ts";
+import { CastKeys } from "./keys.ts";
 
 /** Enough to know where a replay is. The panel follows its match by itself. */
 const STATES_PER_SECOND = 10;
@@ -49,6 +50,16 @@ const casts = new Casts(
   await baking.storage.get<string>("target"),
 );
 
+const keys = new CastKeys(() => casts.controlled);
+let shownKeys = "";
+function publishKeys(): void {
+  const looks = keys.looks();
+  const text = JSON.stringify(looks);
+  if (text === shownKeys) return;
+  shownKeys = text;
+  baking.publish(`${CONTRACT}/keys`, looks).catch(report);
+}
+
 const functions = [
   "followBall",
   "followPlayer",
@@ -73,6 +84,8 @@ baking.handle<Inputs["setTarget"]>(`${CONTRACT}/setTarget`, (input) => {
   baking.storage.set("target", input.source).catch(report);
 });
 
+baking.handle<{ key: string }>(`${CONTRACT}/pressKey`, ({ key }) => keys.press(key));
+
 for (const what of ["state", "timeline", "settings", "target"] as const) {
   await baking.publish(`${CONTRACT}/${what}`, values[what]());
 }
@@ -82,4 +95,7 @@ baking.game.onState((state, source) => casts.update(state, source), {
   maxRate: STATES_PER_SECOND,
 });
 baking.game.onEvent((event, source) => casts.event(event, source), { source: "all" });
+// Also sees that a replay is paused, which the game does not always say.
+setInterval(publishKeys, 1000 / STATES_PER_SECOND);
+publishKeys();
 await baking.ready();

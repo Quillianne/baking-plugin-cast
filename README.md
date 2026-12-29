@@ -47,10 +47,22 @@ While the panel has the focus, single keys are enough:
 | `↑` `↓` | Faster or slower |
 | `M` | Mark this moment |
 
+## On a Stream Deck
+
+With the Stream Deck plugin, these keys can be placed on the device:
+
+| Key | |
+| --- | --- |
+| Pause or resume | Shows what the next press does |
+| Show or hide the HUD | The game does not say whether it is shown: this is the last request |
+| Ball, blue 1 to 4, orange 1 to 4 | The name and the team color of the player who has this place, lit when the camera is on them. Dimmed while you play |
+| Back, forward, slower, faster | In a replay |
+
+They act on the same PC as the panel. A single press pauses, unlike in the panel.
+
 ## Use it from another plugin
 
-A Stream Deck plugin, for example, can call the same functions as the panel. They
-are described in [`contracts/cast.json`](contracts/cast.json):
+Another plugin can call the same functions as the panel. They are described in [`contracts/cast.json`](contracts/cast.json):
 
 ```js
 // In baking.json: "uses": { "baking.cast": "1.1" }

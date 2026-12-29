@@ -14,5 +14,52 @@
   "pages": {
     "controls": { "kind": "panel", "title": "Cast", "file": "index.html" }
   },
-  "provides": ["contracts/cast.json"]
+  "provides": ["contracts/cast.json"],
+  "extends": [
+    {
+      "point": "baking.stream-deck@1/keys",
+      "entry": {
+        "group": { "en": "Cast", "fr": "Cast" },
+        "state": "baking.cast@1/keys",
+        "press": "baking.cast@1/pressKey",
+        "keys": [
+          { "id": "pause", "title": { "en": "Pause or resume", "fr": "Pause ou reprise" } },
+          { "id": "hud", "title": { "en": "Show or hide the HUD", "fr": "Afficher ou masquer le HUD" } }
+        ]
+      }
+    },
+    {
+      "point": "baking.stream-deck@1/keys",
+      "entry": {
+        "group": { "en": "Camera", "fr": "Caméra" },
+        "state": "baking.cast@1/keys",
+        "press": "baking.cast@1/pressKey",
+        "keys": [
+          { "id": "ball", "title": { "en": "Ball", "fr": "Balle" } },
+          { "id": "blue1", "title": { "en": "Player blue 1", "fr": "Joueur bleu 1" } },
+          { "id": "blue2", "title": { "en": "Player blue 2", "fr": "Joueur bleu 2" } },
+          { "id": "blue3", "title": { "en": "Player blue 3", "fr": "Joueur bleu 3" } },
+          { "id": "blue4", "title": { "en": "Player blue 4", "fr": "Joueur bleu 4" } },
+          { "id": "orange1", "title": { "en": "Player orange 1", "fr": "Joueur orange 1" } },
+          { "id": "orange2", "title": { "en": "Player orange 2", "fr": "Joueur orange 2" } },
+          { "id": "orange3", "title": { "en": "Player orange 3", "fr": "Joueur orange 3" } },
+          { "id": "orange4", "title": { "en": "Player orange 4", "fr": "Joueur orange 4" } }
+        ]
+      }
+    },
+    {
+      "point": "baking.stream-deck@1/keys",
+      "entry": {
+        "group": { "en": "Replay", "fr": "Replay" },
+        "state": "baking.cast@1/keys",
+        "press": "baking.cast@1/pressKey",
+        "keys": [
+          { "id": "back", "title": { "en": "Back 5 seconds", "fr": "Reculer de 5 secondes" } },
+          { "id": "forward", "title": { "en": "Forward 5 seconds", "fr": "Avancer de 5 secondes" } },
+          { "id": "slower", "title": { "en": "Slower", "fr": "Ralentir" } },
+          { "id": "faster", "title": { "en": "Faster", "fr": "Accélérer" } }
+        ]
+      }
+    }
+  ]
 }
