@@ -90,6 +90,22 @@ test("a spectator follows players and chooses the view", async () => {
   assert.equal(cast.state.view, "PlayerView");
 });
 
+test("shows the view that comes with a player, until another is chosen", async () => {
+  for (const open of [match(), replay(20)]) {
+    const { cast, changes, show } = start();
+    show(open);
+    changes.length = 0;
+    await cast.followPlayer({ shortcut: 5 });
+    assert.equal(cast.state.view, "PlayerView");
+    assert.deepEqual(changes, ["state"]);
+    await cast.setView({ view: "Fly" });
+    assert.equal(cast.state.view, "Fly");
+    await cast.followPlayer({ shortcut: 1 });
+    await cast.followBall();
+    assert.equal(cast.state.view, null);
+  }
+});
+
 test("forgets what was asked in another match, not after a cut", async () => {
   const { cast, show } = start();
   show(match());
