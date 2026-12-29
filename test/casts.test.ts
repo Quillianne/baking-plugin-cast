@@ -54,6 +54,10 @@ test("the user chooses the PC, and it is found again the next time", async () =>
   const { casts, sent } = start({}, "pc-2");
   casts.follow(sources("local"));
   assert.equal(casts.target.source, "pc-2");
+  casts.follow(sources("local", ["local"]));
+  assert.equal(casts.target.source, "local");
+  casts.follow(sources("local"));
+  assert.equal(casts.target.source, "pc-2", "even if its PC comes later");
   casts.setTarget({ source: "local" });
   await casts.controlled.setHud({ visible: false });
   assert.deepEqual(sent, ["local SetHUDVisibility"]);
