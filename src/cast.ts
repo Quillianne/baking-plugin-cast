@@ -9,6 +9,7 @@ import { dirname } from "node:path";
 import type { Command, GameEvent, GameState, Match } from "@bakingcore/sdk";
 import {
   type CastState,
+  type Highlight,
   type Inputs,
   type Moment,
   type ReplayChoice,
@@ -54,6 +55,7 @@ interface OpenReplay {
   fileName: string | null;
   file: SavedReplay | null;
   moments: Moment[];
+  highlights: Highlight[];
 }
 
 export class Cast {
@@ -110,12 +112,13 @@ export class Cast {
     if (!this.#replay) {
       return null;
     }
-    const { file, fileName, moments } = this.#replay;
+    const { file, fileName, moments, highlights } = this.#replay;
     return {
       title: file?.header?.title ?? fileName,
       seconds: this.#length(),
       framesPerSecond: this.#fps(),
       moments,
+      highlights,
       players: file?.header?.players ?? [],
     };
   }
@@ -240,11 +243,12 @@ export class Cast {
   }
 
   async goToMoment({ id }: Inputs["goToMoment"]): Promise<void> {
-    const moment = this.#needReplay().moments.find((moment) => moment.id === id);
+    const { moments, highlights } = this.#needReplay();
+    const moment = [...moments, ...highlights].find((moment) => moment.id === id);
     if (!moment) {
       throw new Error("this moment does not exist any more");
     }
-    const lead = moment.kind === "mark" ? 0 : this.settings.leadSeconds;
+    const lead = "kind" in moment && moment.kind === "mark" ? 0 : this.settings.leadSeconds;
     await this.#seekTo(moment.seconds - lead);
   }
 
@@ -393,7 +397,7 @@ export class Cast {
         }
         return;
       }
-      this.#replay = { key: replayKey, fileName, file: null, moments: [] };
+      this.#replay = { key: replayKey, fileName, file: null, moments: [], highlights: [] };
       this.#lastSeek = null;
       this.#outside.changed("timeline");
       void this.#findFile(this.#replay);
@@ -419,10 +423,10 @@ export class Cast {
       const seconds = frame / file.header.framesPerSecond;
       this.#add({ kind: "goal", seconds, player: player || null, team });
     }
-    for (const frame of file.header.highlights) {
-      const seconds = frame / file.header.framesPerSecond;
-      this.#add({ kind: "highlight", seconds, player: null, team: null });
-    }
+    const { framesPerSecond } = file.header;
+    replay.highlights = file.header.highlights
+      .map((frame) => ({ id: this.#nextId++, seconds: frame / framesPerSecond }))
+      .sort((a, b) => a.seconds - b.seconds);
     this.#outside.changed("timeline");
   }
 
