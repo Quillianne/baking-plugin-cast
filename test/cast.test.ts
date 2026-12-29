@@ -172,6 +172,16 @@ test("goes by the frames, since the time of the game runs ahead", async () => {
   );
 });
 
+test("a replay without its name is still the one that was open", async () => {
+  const { cast, show } = start();
+  show(replay(20, "somewhere"));
+  cast.addMark();
+  show({ ...replay(25, ""), key: "b" });
+  assert.equal(cast.state.replay, true);
+  assert.equal(cast.timeline?.title, "somewhere");
+  assert.equal(cast.timeline?.moments.length, 1);
+});
+
 test("remembers the goals it sees when the file is not found", async () => {
   const { cast, sent, show } = start({ leadSeconds: 4 });
   show(replay(50));

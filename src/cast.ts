@@ -379,7 +379,8 @@ export class Cast {
       }
       return;
     }
-    const fileName = match.savedReplay?.fileName ?? null;
+    // The name is empty when BakingCore connected after the replay was opened.
+    const fileName = match.savedReplay?.fileName || null;
     const replayKey = `${match.key} ${fileName ?? ""}`;
     if (this.#replay?.key !== replayKey) {
       const last = this.#lastReplay();
