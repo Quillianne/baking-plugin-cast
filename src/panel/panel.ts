@@ -9,6 +9,7 @@ import {
   type Moment,
   type ReplayChoice,
   type Settings,
+  type Target,
   type Timeline,
 } from "../contract.ts";
 import { text, translatePage } from "./text.ts";
@@ -20,8 +21,8 @@ translatePage();
 const baking = await connect();
 
 let game: GameState | null = null;
-/** The game runs on this PC. */
-let here = true;
+/** The PC that the commands go to. */
+let target = "local";
 let state: CastState = {
   match: false,
   camera: false,
@@ -334,7 +335,7 @@ async function listReplays(): Promise<void> {
   }
   find("no-replay").textContent = note;
   // Another PC only opens the replays of its game.
-  find("folder-label").hidden = !here;
+  find("folder-label").hidden = target !== "local";
   showChoices();
 }
 
@@ -396,7 +397,7 @@ const keys: Record<string, () => unknown> = {
 
 addEventListener("keydown", (event) => {
   const target = event.target as HTMLElement;
-  const typing = target.matches("input:not([type=checkbox])");
+  const typing = target.matches("input:not([type=checkbox]), select");
   const pressing = event.key === " " && target.matches("button, input");
   if (typing || pressing || picker.open || event.ctrlKey || event.altKey || event.metaKey) {
     return;
@@ -492,11 +493,41 @@ baking.watch<Settings>(`${CONTRACT}/settings`, ({ hideHud, leadSeconds, replayFo
   find<HTMLInputElement>("lead").value = String(leadSeconds);
   find<HTMLInputElement>("folder").value = replayFolder ?? "";
 });
-baking.game.onState(
-  (next, source) => {
-    game = next;
-    here = source === "local";
-    show();
-  },
-  { maxRate: 10 },
-);
+// The game of the PC that the commands go to, whichever match the app shows.
+let stopFollowing: (() => void) | undefined;
+const pcs = find<HTMLSelectElement>("target");
+
+baking.watch<Target>(`${CONTRACT}/target`, (next) => {
+  pcs.replaceChildren(
+    ...next.pcs.map(({ source, name }) => {
+      const option = create("option", "", source === "local" ? text.thisPc : name || text.otherPc);
+      option.value = source;
+      return option;
+    }),
+  );
+  pcs.value = next.source;
+  find("target-label").hidden = next.pcs.length < 2;
+  if (stopFollowing && next.source === target) return;
+
+  target = next.source;
+  // What was about to be done was meant for the other game.
+  stopConfirming();
+  picker.close();
+  game = null;
+  furthest = 0;
+  show();
+  stopFollowing?.();
+  stopFollowing = baking.game.onState(
+    (state) => {
+      game = state;
+      show();
+    },
+    { source: target, maxRate: 10 },
+  );
+});
+pcs.onchange = async () => {
+  await call("setTarget", { source: pcs.value });
+  // Refused: the previous one stays.
+  pcs.value = target;
+  pcs.blur();
+};

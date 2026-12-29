@@ -13,6 +13,12 @@ export interface CastState {
   speed: number;
 }
 
+/** The PC that receives the commands, among those that BakingCore follows. */
+export interface Target {
+  source: string;
+  pcs: { source: string; name: string }[];
+}
+
 export interface Moment {
   id: number;
   kind: "goal" | "mark";
@@ -68,4 +74,5 @@ export interface Inputs {
   addMark: void;
   removeMark: { id: number };
   configure: Partial<Settings>;
+  setTarget: { source: string };
 }

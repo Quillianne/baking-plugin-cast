@@ -43,7 +43,7 @@ function goal(name: string | null): GameEvent {
   } as GameEvent;
 }
 
-function start(settings: Partial<Settings> = {}, replays: Partial<ReplaySource> = {}) {
+function start(settings: Partial<Settings> = {}, replays: Partial<ReplaySource> = {}, source?: string) {
   const sent: Command[] = [];
   const changes: string[] = [];
   const cast = new Cast(
@@ -59,9 +59,10 @@ function start(settings: Partial<Settings> = {}, replays: Partial<ReplaySource> 
       },
     },
     settings,
+    source,
   );
-  const show = (open: Match | null, source?: string) =>
-    cast.update({ connection: "connected", match: open }, source);
+  const show = (open: Match | null) =>
+    cast.update({ connection: "connected", match: open });
   return { cast, sent, changes, show };
 }
 
@@ -258,8 +259,9 @@ test("opens the replays of the PC where the game runs, not those of this one", a
         return file.toString("base64");
       },
     },
+    "pc-1",
   );
-  show(null, "pc-1");
+  show(null);
   const choices = await cast.listReplays();
   assert.deepEqual(
     choices.map(({ file, name, score }) => [file, name, score]),
@@ -274,11 +276,11 @@ test("opens the replays of the PC where the game runs, not those of this one", a
   await assert.rejects(cast.loadReplay({ file: join(folder, "here.replay") }), /another PC/);
   assert.deepEqual(sent, [{ Command: "LoadReplay", Data: { FileName: "there" } }]);
 
-  show(replay(5, "There"), "pc-1");
+  show(replay(5, "There"));
   while (cast.timeline?.seconds === null) await setTimeout(5);
   assert.deepEqual([cast.timeline?.title, cast.timeline?.moments.length], ["There", 1]);
   // The goals are then added as they are seen.
-  show(replay(5, "gone"), "pc-1");
+  show(replay(5, "gone"));
   await setImmediate();
   assert.deepEqual(cast.timeline?.moments, []);
 });
