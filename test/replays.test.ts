@@ -15,13 +15,21 @@ test("reads the header of a replay", () => {
     { frame: 600, player: "Brioche", team: 0 },
     { frame: 2700, player: "Größe ⚡", team: 1 },
   ];
-  assert.deepEqual(parseHeader(replayBytes({ title: "Finale é", score: [1, 1], goals })), {
+  const highlights = [1200, 4000];
+  const players = [
+    { name: "Brioche", team: 0, bot: false, score: 420, goals: 1, assists: 0, saves: 2, shots: 3 },
+    { name: "Flan", team: 1, bot: true, score: 90, goals: 0, assists: 1, saves: 0, shots: 0 },
+  ];
+  const file = replayBytes({ title: "Finale é", score: [1, 1], goals, highlights, players });
+  assert.deepEqual(parseHeader(file), {
     title: "Finale é",
     map: "Stadium_P",
     score: [1, 1],
     frames: 9000,
     framesPerSecond: 30,
     goals,
+    highlights,
+    players,
   });
 });
 
