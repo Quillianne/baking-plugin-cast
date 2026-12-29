@@ -48,12 +48,24 @@
             "type": "object",
             "properties": {
               "id": { "type": "integer" },
-              "kind": { "enum": ["goal", "highlight", "mark"], "description": "The game does not say what a highlight is." },
+              "kind": { "enum": ["goal", "mark"] },
               "seconds": { "type": "number" },
               "player": { "type": ["string", "null"] },
               "team": { "type": ["integer", "null"] }
             },
             "required": ["id", "kind", "seconds", "player", "team"]
+          }
+        },
+        "highlights": {
+          "description": "The other moments that the game kept in the file, in order. It does not say what they are. `goToMoment` takes their `id` too.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "integer" },
+              "seconds": { "type": "number" }
+            },
+            "required": ["id", "seconds"]
           }
         },
         "players": {
@@ -75,7 +87,7 @@
           }
         }
       },
-      "required": ["title", "seconds", "framesPerSecond", "moments", "players"]
+      "required": ["title", "seconds", "framesPerSecond", "moments", "highlights", "players"]
     },
     "settings": {
       "type": "object",

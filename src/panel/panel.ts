@@ -259,7 +259,7 @@ function showPosition(match: Match | null): void {
   }
 }
 
-function momentName({ kind, player }: Moment): string {
+function momentName({ kind, player }: Shown): string {
   if (kind === "mark") return text.markName;
   if (kind === "highlight") return text.highlight;
   return player ? text.goalBy(player) : text.goal;
@@ -277,10 +277,24 @@ function placeMarkers(): void {
   }
 }
 
+type Shown = Omit<Moment, "kind"> & { kind: Moment["kind"] | "highlight" };
+
+/** What is on the bar and in the list, in order. */
+function shownMoments(): Shown[] {
+  if (!timeline) return [];
+  const kept = highlights ? timeline.highlights : [];
+  const extra = kept.map((moment) => ({
+    ...moment,
+    kind: "highlight" as const,
+    player: null,
+    team: null,
+  }));
+  return [...timeline.moments, ...extra].sort((a, b) => a.seconds - b.seconds);
+}
+
 function showTimeline(): void {
-  const all = timeline?.moments ?? [];
-  const moments = all.filter(({ kind }) => highlights || kind !== "highlight");
-  find("highlights-label").hidden = !all.some(({ kind }) => kind === "highlight");
+  const moments = shownMoments();
+  find("highlights-label").hidden = !timeline?.highlights.length;
   const markers = moments.map((moment) => {
     const marker = create("button", moment.kind);
     marker.title = `${clockText(moment.seconds)} ${momentName(moment)}`;

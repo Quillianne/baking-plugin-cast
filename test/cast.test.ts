@@ -241,8 +241,12 @@ test("gives the highlights and the players of the file", async () => {
   assert.deepEqual(cast.timeline?.players, []);
   while (cast.timeline?.seconds === null) await setTimeout(5);
   assert.deepEqual(cast.timeline?.players, players);
-  const [first, second] = cast.timeline?.moments ?? [];
-  assert.deepEqual([first?.kind, first?.seconds, second?.kind], ["highlight", 30, "goal"]);
+  assert.deepEqual(
+    cast.timeline?.moments.map(({ kind }) => kind),
+    ["goal"],
+  );
+  const [first] = cast.timeline?.highlights ?? [];
+  assert.equal(first?.seconds, 30);
   await cast.goToMoment({ id: first?.id ?? -1 });
   assert.deepEqual(sent, [{ Command: "SeekReplay", Data: { Frame: 750 } }]);
   await rm(path);

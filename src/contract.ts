@@ -22,10 +22,16 @@ export interface Target {
 
 export interface Moment {
   id: number;
-  kind: "goal" | "highlight" | "mark";
+  kind: "goal" | "mark";
   seconds: number;
   player: string | null;
   team: number | null;
+}
+
+/** A moment that the game kept in the file, without saying what it is. */
+export interface Highlight {
+  id: number;
+  seconds: number;
 }
 
 export interface Timeline {
@@ -34,6 +40,8 @@ export interface Timeline {
   /** Turns the frame that the game gives into the seconds used here. */
   framesPerSecond: number;
   moments: Moment[];
+  /** Apart from the moments, whose kinds others already rely on. */
+  highlights: Highlight[];
   /** At the end of the match. Empty when the file was not found. */
   players: PlayerResult[];
 }
