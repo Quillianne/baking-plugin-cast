@@ -29,7 +29,7 @@ async function start(context: TestContext, scenario: string, port: number) {
 
   const app = spawn(program, ["dev", plugin, "--scenario", scenario, "--port", String(port)], {
     env: { ...process.env, HOME: home, USERPROFILE: home, OneDrive: "" },
-    stdio: ["pipe", "pipe", "inherit"],
+    stdio: ["ignore", "pipe", "inherit"],
   });
   context.after(async () => {
     if (app.exitCode === null) {
@@ -49,8 +49,7 @@ async function start(context: TestContext, scenario: string, port: number) {
   app.stdout.resume();
   const { host, hash } = new URL(url);
   const baking = await Baking.open(`ws://${host}/api`, hash.replace("#token=", ""));
-  const press = (shortcut: string) => app.stdin.write(`baking.cast/${shortcut}\n`);
-  return { baking, press };
+  return { baking };
 }
 
 function ask(baking: Baking, name: string, input?: unknown): Promise<unknown> {
@@ -104,21 +103,6 @@ test("a spectator moves the camera, pauses, then opens a replay", options, async
   await ask(baking, "goToMoment", { id: timeline.moments[0]?.id });
   // Five seconds before the goal.
   await inMatch(baking, (match) => Math.abs((match.replayPosition?.seconds ?? 0) - 45) < 0.5);
-});
-
-test("shortcuts work without the panel", options, async (context) => {
-  const { baking, press } = await start(context, "spectator", 4813);
-  await inState(baking, (state) => state.camera);
-  press("nextPlayer");
-  await inMatch(baking, (match) => match.target?.shortcut === 1);
-  press("pause");
-  await inMatch(baking, (match) => match.paused);
-  press("pause");
-  await inMatch(baking, (match) => !match.paused);
-  // Refused, since this is not a replay, and the plugin goes on.
-  press("mark");
-  press("hud");
-  await inState(baking, (state) => state.hud === false);
 });
 
 test("a player is refused the camera", options, async (context) => {

@@ -73,18 +73,6 @@ baking.handle<Inputs["setTarget"]>(`${CONTRACT}/setTarget`, (input) => {
   baking.storage.set("target", input.source).catch(report);
 });
 
-// Here and not in the panel, which may be closed or open several times.
-for (const name of Object.keys(casts.controlled.shortcuts)) {
-  baking.shortcuts.onPress(name, async () => {
-    try {
-      await casts.controlled.shortcuts[name]?.();
-    } catch (error) {
-      // Nothing is on screen to say why, and this is not a fault.
-      baking.log.info(`${name}: ${error instanceof Error ? error.message : error}`);
-    }
-  });
-}
-
 for (const what of ["state", "timeline", "settings", "target"] as const) {
   await baking.publish(`${CONTRACT}/${what}`, values[what]());
 }

@@ -116,42 +116,6 @@ test("hides the HUD by itself once per match", async () => {
   assert.equal(sent.length, 3);
 });
 
-test("a shortcut goes round the players, both ways", async () => {
-  const { cast, sent, show } = start();
-  const target = (shortcut: number) => ({ shortcut, name: "", team: 0 });
-  show(match());
-  await cast.shortcuts.nextPlayer?.();
-  await cast.shortcuts.previousPlayer?.();
-  show(match({ target: target(5) }));
-  await cast.shortcuts.nextPlayer?.();
-  show(match({ target: target(1) }));
-  await cast.shortcuts.previousPlayer?.();
-  assert.deepEqual(
-    sent.map(({ Data }) => (Data as { Focus: string }).Focus),
-    ["1", "5", "1", "5"],
-  );
-});
-
-test("a second press resumes, even before the game answers", async () => {
-  const { cast, sent, show } = start();
-  await assert.rejects(async () => cast.shortcuts.pause?.(), /no match/);
-  show(match());
-  await cast.shortcuts.pause?.();
-  await cast.shortcuts.pause?.();
-  assert.deepEqual(
-    sent.map(({ Data }) => Data),
-    [{ bPaused: true }, { bPaused: false }],
-  );
-});
-
-test("a shortcut stops at the last speed", async () => {
-  const { cast, sent, show } = start();
-  show(replay(10));
-  for (let press = 0; press < 4; press++) await cast.shortcuts.faster?.();
-  assert.equal(sent.length, 2);
-  assert.equal(cast.state.speed, 4);
-});
-
 test("publishes only what changed", () => {
   const { changes, show } = start();
   show(match());
