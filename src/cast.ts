@@ -7,7 +7,7 @@
 
 import type { Command, GameEvent, GameState, Match } from "@bakingcore/sdk";
 import type { CastState, Inputs, Moment, Settings, Timeline } from "./contract.ts";
-import type { Answer, MomentPlace, ReplayAnalysis } from "./replays.ts";
+import type { Answer, MomentPlace, ReplayAnalysis, ReplayEvent } from "./replays.ts";
 
 export interface Outside {
   send(command: Command): Promise<void>;
@@ -211,7 +211,7 @@ export class Cast {
       throw new Error("this moment does not exist any more");
     }
     const lead = moment.kind === "mark" ? 0 : this.settings.leadSeconds;
-    const seconds = Math.max(moment.seconds - lead, 0);
+    const seconds = Math.max((moment.start ?? moment.seconds) - lead, 0);
     if (file && moment.kind !== "mark") {
       try {
         await this.#outside.go({ seconds, player: moment.player, team: moment.team });
@@ -378,9 +378,7 @@ export class Cast {
     }
     replay.file = value;
     const marks = replay.moments.filter((moment) => moment.kind === "mark");
-    const moments = value.events.map(({ kind, seconds, player, team, other, epic }) => {
-      return { id: this.#nextId++, kind, seconds, player, team, other, epic };
-    });
+    const moments = byAttack(value).map((moment) => ({ ...moment, id: this.#nextId++ }));
     replay.moments = [...marks, ...moments].sort((a, b) => a.seconds - b.seconds);
     this.#outside.changed("timeline");
   }
@@ -409,6 +407,22 @@ export class Cast {
       this.#outside.changed("state");
     }
   }
+}
+
+/** One moment for each attack, or for each event with an older Replays plugin. */
+function byAttack({ events, moments }: ReplayAnalysis): Omit<Moment, "id">[] {
+  const known = new Map(events.map((event) => [event.id, event]));
+  const plain = ({ kind, seconds, player, team, other, epic }: ReplayEvent) => ({
+    kind, seconds, player, team, other, epic,
+  });
+  if (!moments) return events.map(plain);
+  return moments.flatMap(({ start, main, events }) => {
+    const event = known.get(main);
+    if (!event) return [];
+    const at = events.indexOf(main);
+    const kinds = (ids: number[]) => ids.flatMap((id) => known.get(id)?.kind ?? []);
+    return [{ ...plain(event), start, before: kinds(events.slice(0, at)), after: kinds(events.slice(at + 1)) }];
+  });
 }
 
 /**

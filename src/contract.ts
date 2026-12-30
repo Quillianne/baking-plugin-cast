@@ -2,7 +2,7 @@
 
 import type { CameraView } from "@bakingcore/sdk";
 import type { Look } from "./keys.ts";
-import type { ReplayMoment } from "./replays.ts";
+import type { ReplayEvent } from "./replays.ts";
 
 export const CONTRACT = "baking.cast@2";
 
@@ -25,9 +25,13 @@ export interface Target {
 export type Bars = Record<string, { replay: boolean; keys: Record<string, Look | null> }>;
 
 /** From the Replays plugin, or added by the user. */
-export interface Moment extends Omit<ReplayMoment, "kind"> {
-  id: number;
-  kind: ReplayMoment["kind"] | "mark";
+export interface Moment extends Omit<ReplayEvent, "kind"> {
+  kind: ReplayEvent["kind"] | "mark";
+  /** When its attack began, if that is earlier. */
+  start?: number;
+  /** What else happened in the same attack. */
+  before?: ReplayEvent["kind"][];
+  after?: ReplayEvent["kind"][];
 }
 
 export interface Timeline {

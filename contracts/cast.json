@@ -1,6 +1,6 @@
 {
   "name": "baking.cast",
-  "version": "2.1",
+  "version": "2.2",
   "description": "Drives the camera, the pause, the HUD and the replays of the game of one PC, the target. The game never answers: what is given here is what was asked for, and the camera or the HUD may since have been changed in the game itself.",
   "data": {
     "keys": {
@@ -61,7 +61,10 @@
               "player": { "type": ["string", "null"] },
               "team": { "type": ["integer", "null"] },
               "other": { "type": ["string", "null"], "description": "Who passed for a goal, who shot for a save, who was demolished." },
-              "epic": { "type": "boolean" }
+              "epic": { "type": "boolean" },
+              "start": { "type": "number", "description": "When the attack began. Missing when it is not known." },
+              "before": { "type": "array", "items": { "type": "string" }, "description": "The kinds of what led to it in the same attack." },
+              "after": { "type": "array", "items": { "type": "string" }, "description": "The kinds of what followed in the same attack." }
             },
             "required": ["id", "kind", "seconds", "player", "team", "other", "epic"]
           }
