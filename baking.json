@@ -1,7 +1,7 @@
 {
   "id": "baking.cast",
   "name": "Cast",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "api": 1,
   "description": "Camera, pause, HUD and replay controls for casters.",
   "author": "Quillianne",
@@ -12,7 +12,7 @@
     "controls": { "kind": "panel", "title": "Cast", "file": "index.html" }
   },
   "provides": ["contracts/cast.json"],
-  "uses": { "baking.replays": "1.0" },
+  "uses": { "baking.replays": "1.1" },
   "extends": [
     {
       "point": "baking.replays@1/toolbars",

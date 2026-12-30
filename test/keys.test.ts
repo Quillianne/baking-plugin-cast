@@ -29,6 +29,7 @@ function start() {
     changed: () => {},
     warn: (message) => assert.fail(message),
     read: async () => ({ value: null, problem: "offline" }),
+    go: async () => {},
   });
   let now = 0;
   const keys = new CastKeys(() => cast, () => now);

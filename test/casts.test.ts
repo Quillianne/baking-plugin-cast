@@ -29,6 +29,7 @@ function start(settings: Partial<Settings> = {}, chosen: string | null = null) {
       changed: (what) => changes.push(what),
       warn: (message) => assert.fail(message),
       read: async () => ({ value: null, problem: "offline" }),
+      go: async () => {},
     },
     settings,
     chosen,

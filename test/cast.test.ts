@@ -42,18 +42,24 @@ function goal(name: string | null): GameEvent {
 function start(settings: Partial<Settings> = {}, read: Read = nowhere) {
   const sent: Command[] = [];
   const changes: string[] = [];
+  const gone: unknown[] = [];
+  const broken = { yes: false };
   const cast = new Cast(
     {
       send: async (command) => void sent.push(command),
       changed: (what) => changes.push(what),
       warn: (message) => assert.match(message, /no such replay/),
       read,
+      go: async (to) => {
+        if (broken.yes) throw new Error("no such replay any more");
+        gone.push(to);
+      },
     },
     settings,
   );
   const show = (open: Match | null) =>
     cast.update({ connection: "connected", match: open });
-  return { cast, sent, changes, show };
+  return { cast, sent, changes, gone, broken, show };
 }
 
 test("a player cannot move the camera, and is told why", async () => {
@@ -214,7 +220,7 @@ const final: ReplayAnalysis = {
 };
 
 test("takes the moments and the length from the Replays plugin", async () => {
-  const { cast, sent, show } = start({}, async (name) => {
+  const { cast, sent, gone, broken, show } = start({}, async (name) => {
     assert.equal(name, "final");
     return { value: final, problem: null };
   });
@@ -234,6 +240,10 @@ test("takes the moments and the length from the Replays plugin", async () => {
   show(replay(50, "final"));
   cast.event(goal("Brioche"));
   assert.equal(cast.timeline?.moments.length, 3);
+  // Replays goes there, since it also takes the camera to the scorer.
+  await cast.goToMoment({ id: moments[2]?.id ?? -1 });
+  assert.deepEqual([sent, gone], [[], [{ seconds: 45, player: "Brioche", team: 0 }]]);
+  broken.yes = true;
   await cast.goToMoment({ id: moments[2]?.id ?? -1 });
   assert.deepEqual(sent, [{ Command: "SeekReplay", Data: { Frame: 1350 } }]);
 });

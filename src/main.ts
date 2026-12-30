@@ -31,6 +31,7 @@ const casts = new Casts(
     },
     warn: (message) => baking.log.warn(message),
     read: (name, source) => baking.call(`${REPLAYS}/read`, { source, name }, { timeoutMs: 40_000 }),
+    go: (to, source) => baking.call(`${REPLAYS}/go`, { source, ...to }),
   },
   (await baking.storage.get<Partial<Settings>>("settings")) ?? {},
   await baking.storage.get<string>("target"),

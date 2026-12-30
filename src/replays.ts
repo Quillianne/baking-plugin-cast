@@ -19,6 +19,13 @@ export interface ReplayAnalysis {
   events: ReplayMoment[];
 }
 
+/** The start of a moment, and who made it. */
+export interface MomentPlace {
+  seconds: number;
+  player: string | null;
+  team: number | null;
+}
+
 export interface ReplayInfo {
   name: string;
   title: string | null;

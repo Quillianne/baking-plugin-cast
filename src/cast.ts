@@ -7,7 +7,7 @@
 
 import type { Command, GameEvent, GameState, Match } from "@bakingcore/sdk";
 import type { CastState, Inputs, Moment, Settings, Timeline } from "./contract.ts";
-import type { Answer, ReplayAnalysis } from "./replays.ts";
+import type { Answer, MomentPlace, ReplayAnalysis } from "./replays.ts";
 
 export interface Outside {
   send(command: Command): Promise<void>;
@@ -16,6 +16,8 @@ export interface Outside {
   warn(message: string): void;
   /** What the Replays plugin says of a replay, on the PC of its game. */
   read(name: string): Promise<Answer<ReplayAnalysis>>;
+  /** The Replays plugin goes there, and takes the camera as the user wants. */
+  go(to: MomentPlace): Promise<void>;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -203,13 +205,23 @@ export class Cast {
   }
 
   async goToMoment({ id }: Inputs["goToMoment"]): Promise<void> {
-    const { moments } = this.#needReplay();
+    const { moments, file } = this.#needReplay();
     const moment = moments.find((moment) => moment.id === id);
     if (!moment) {
       throw new Error("this moment does not exist any more");
     }
     const lead = moment.kind === "mark" ? 0 : this.settings.leadSeconds;
-    await this.#seekTo(moment.seconds - lead);
+    const seconds = Math.max(moment.seconds - lead, 0);
+    if (file && moment.kind !== "mark") {
+      try {
+        await this.#outside.go({ seconds, player: moment.player, team: moment.team });
+        this.#lastSeek = { seconds, at: Date.now() };
+        return;
+      } catch (error) {
+        this.#outside.warn(`Replays could not go to a moment: ${error}`);
+      }
+    }
+    await this.#seekTo(seconds);
   }
 
   addMark(): void {
