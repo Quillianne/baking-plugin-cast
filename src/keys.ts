@@ -50,7 +50,7 @@ export class CastKeys {
       pause: paused
         ? { title: t("Resume", "Reprendre"), color: "#ffd166", lit: true }
         : { title: "Pause", disabled: !match },
-      ball: { title: t("Ball", "Balle"), subtitle: CAMERA, disabled: !state.camera },
+      ball: { title: t("Ball", "Ballon"), subtitle: CAMERA, disabled: !state.camera },
       // The game does not say its view: this is the last request.
       director: {
         title: t("Director", "Réalisateur"),
