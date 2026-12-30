@@ -17,4 +17,5 @@ baking.handle("baking.replays@1/open", async ({ name }) => {
 baking.handle("baking.replays@1/go", ({ seconds }) =>
   baking.game.send({ Command: "SeekReplay", Data: { Frame: seconds * 30 } }),
 );
+baking.handle("baking.replays@1/startsOnMe", () => answer(false));
 await baking.ready();

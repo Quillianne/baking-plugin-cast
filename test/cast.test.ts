@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import type { Command, GameEvent, Match } from "@bakingcore/sdk";
 import { Cast } from "../src/cast.ts";
@@ -12,6 +12,7 @@ const nowhere: Read = async () => Promise.reject(new Error("there is no such rep
 function match(changes: Partial<Match> = {}): Match {
   const player = (shortcut: number, team: number) => ({ shortcut, team, name: `P${shortcut}` });
   return {
+    target: null,
     key: "a",
     perspective: "spectator",
     joinedInProgress: false,
@@ -44,6 +45,7 @@ function start(settings: Partial<Settings> = {}, read: Read = nowhere) {
   const changes: string[] = [];
   const gone: unknown[] = [];
   const broken = { yes: false };
+  const starts: { onMe: Answer<boolean | null> } = { onMe: { value: false, problem: null } };
   const cast = new Cast(
     {
       send: async (command) => void sent.push(command),
@@ -54,12 +56,13 @@ function start(settings: Partial<Settings> = {}, read: Read = nowhere) {
         if (broken.yes) throw new Error("no such replay any more");
         gone.push(to);
       },
+      startsOnMe: async () => starts.onMe,
     },
     settings,
   );
   const show = (open: Match | null) =>
     cast.update({ connection: "connected", match: open });
-  return { cast, sent, changes, gone, broken, show };
+  return { cast, sent, changes, gone, broken, starts, show };
 }
 
 test("a player cannot move the camera, and is told why", async () => {
@@ -342,4 +345,130 @@ test("a replay opened before the connection is still one", () => {
   assert.equal(cast.state.replay, true);
   show(match({ ...late, perspective: "player" }));
   assert.equal(cast.state.replay, false);
+});
+
+/** Goes on with a time that the test controls. */
+function started(context: TestContext) {
+  context.mock.timers.enable({ apis: ["Date"] });
+  const all = start();
+  const wait = async (ms: number) => {
+    for (let left = ms; left > 0; left -= 100) {
+      context.mock.timers.tick(100);
+      all.cast.tick();
+      await setImmediate();
+    }
+  };
+  const looked = () => all.sent.flatMap((one) => (one.Command === "ChangePOV" ? Object.values(one.Data) : []));
+  return { ...all, wait, looked };
+}
+const watched = (open: Match, shortcut: number): Match =>
+  ({ ...open, target: { shortcut, name: "", team: 0 } }) as Match;
+
+test("a replay that opens starts with the director, once", async (context) => {
+  const { cast, show, wait, looked } = started(context);
+  show(null);
+  show({ ...replay(0), players: [] });
+  await wait(2000);
+  assert.deepEqual(looked(), [], "the game is still opening it");
+  show(replay(0));
+  await wait(500);
+  assert.deepEqual(looked(), ["Camera_Director"]);
+  assert.equal(cast.state.view, "Camera_Director");
+  show(watched(replay(1), 5));
+  await wait(5000);
+  assert.equal(looked().length, 1);
+  // The game opens it again after a move.
+  show(null);
+  show(reopened("b", { replayPosition: null }));
+  show(watched(reopened("b"), 1));
+  await wait(3000);
+  assert.equal(cast.state.view, "Camera_Director");
+  assert.equal(looked().length, 1);
+  show({ ...replay(0, "other"), key: "c" });
+  assert.equal(cast.state.view, null);
+  await wait(500);
+  assert.equal(looked().length, 2);
+});
+
+test("the director leaves the camera to the user", async (context) => {
+  const { cast, starts, show, wait, looked } = started(context);
+  // Already there when the plugin starts.
+  show(replay(0));
+  await wait(1000);
+  show(null);
+  starts.onMe = { value: null, problem: null };
+  show(replay(0, "mine"));
+  await wait(1000);
+  starts.onMe = { value: true, problem: null };
+  await wait(1000);
+  assert.equal(cast.state.view, "PlayerView");
+  // Replays cannot tell.
+  starts.onMe = { value: null, problem: "missing" };
+  show(replay(0, "there"));
+  await wait(1000);
+  starts.onMe = { value: false, problem: null };
+  await wait(1000);
+  // The user chose first.
+  show(replay(0, "chosen"));
+  await cast.setView({ view: "Fly" });
+  await wait(1000);
+  assert.deepEqual(looked(), ["Fly"]);
+  // Neither in the panel nor in the Analysis page.
+  cast.controlled = false;
+  show(replay(0, "elsewhere"));
+  await wait(1000);
+  assert.deepEqual(looked(), ["Fly"]);
+  cast.shown = true;
+  show(replay(0, "shown"));
+  await wait(1000);
+  assert.deepEqual(looked(), ["Fly", "Camera_Director"]);
+  cast.cameraPut();
+  assert.equal(cast.state.view, "PlayerView");
+});
+
+test("a player chosen while the game opens the replay again is not lost", async (context) => {
+  const { cast, show, wait, looked } = started(context);
+  show(replay(20));
+  await wait(1000);
+  show(null);
+  assert.equal(cast.state.camera, true);
+  await cast.followPlayer({ shortcut: 5 });
+  assert.equal(cast.state.wanted, 5);
+  show(reopened("b", { players: [] }));
+  await wait(500);
+  assert.deepEqual(looked(), []);
+  show(watched(reopened("b"), 1));
+  await wait(500);
+  assert.deepEqual(looked(), ["5"]);
+  // The game did not take it.
+  show(watched(reopened("b"), 1));
+  await wait(2000);
+  assert.deepEqual(looked(), ["5", "5"]);
+  show(watched(reopened("b"), 5));
+  assert.equal(cast.state.wanted, null);
+  show(watched(reopened("b"), 1));
+  await wait(12_000);
+  assert.equal(looked().length, 2, "the user went elsewhere");
+  assert.equal(cast.state.view, "PlayerView");
+});
+
+test("a replay that is closed takes the camera with it", async (context) => {
+  const { cast, show, wait } = started(context);
+  show(replay(20));
+  show(null);
+  await wait(3000);
+  assert.equal(cast.state.camera, false);
+  await assert.rejects(cast.followPlayer({ shortcut: 5 }), /no match/);
+});
+
+test("gives up on a player whom the game never shows", async (context) => {
+  const { cast, show, wait, looked } = started(context);
+  show(match());
+  await cast.followPlayer({ shortcut: 5 });
+  for (let time = 0; time < 12_000; time += 500) {
+    show(watched(match(), 1));
+    await wait(500);
+  }
+  assert.deepEqual(looked(), ["5", "5", "5"]);
+  assert.equal(cast.state.wanted, null);
 });

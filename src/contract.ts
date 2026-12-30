@@ -9,6 +9,8 @@ export const CONTRACT = "baking.cast@2";
 export interface CastState {
   match: boolean;
   camera: boolean;
+  /** The shortcut of the player whom the camera is going to, until the game shows them. */
+  wanted: number | null;
   replay: boolean;
   hud: boolean | null;
   view: CameraView | null;

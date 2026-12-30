@@ -10,10 +10,11 @@ import { Cast, THIS_PC, type Outside } from "./cast.ts";
 import type { Inputs, Settings, Target } from "./contract.ts";
 import type { MomentPlace } from "./replays.ts";
 
-export interface AllOutside extends Omit<Outside, "send" | "changed" | "read" | "go"> {
+export interface AllOutside extends Omit<Outside, "send" | "changed" | "read" | "go" | "startsOnMe"> {
   send(command: Command, source: string): Promise<void>;
   read(name: string, source: string): ReturnType<Outside["read"]>;
   go(to: MomentPlace, source: string): Promise<void>;
+  startsOnMe(source: string): ReturnType<Outside["startsOnMe"]>;
   /** Called after each change of what the plugin publishes. */
   changed(what: "state" | "timeline" | "settings" | "target"): void;
 }
@@ -26,6 +27,8 @@ export class Casts {
   /** Chosen by the user, who may have unlinked this PC since. */
   #chosen: string | null;
   #source = THIS_PC;
+  /** The one of the Analysis page. */
+  #shown: string | null = null;
   /** The first list of the PCs came. */
   #ready = false;
 
@@ -56,6 +59,21 @@ export class Casts {
 
   event(event: GameEvent, source: string): void {
     this.#cast(source).event(event);
+  }
+
+  tick(): void {
+    for (const cast of this.#casts.values()) cast.tick();
+  }
+
+  /** The Analysis page now shows the game of this PC. */
+  show(source: string): void {
+    this.#shown = source;
+    for (const [other, cast] of this.#casts) cast.shown = other === source;
+  }
+
+  /** The Replays plugin put the camera of this PC on a player. */
+  cameraPut(source: string): void {
+    this.#casts.get(source)?.cameraPut();
   }
 
   /** The PCs that BakingCore follows. */
@@ -118,6 +136,7 @@ export class Casts {
           send: (command) => outside.send(command, source),
           read: (name) => outside.read(name, source),
           go: (to) => outside.go(to, source),
+          startsOnMe: () => outside.startsOnMe(source),
           changed: (what) => {
             if (what !== "settings" && source === this.#source) outside.changed(what);
           },
@@ -125,6 +144,7 @@ export class Casts {
         settings,
       );
       cast.controlled = source === this.#source;
+      cast.shown = source === this.#shown;
       this.#casts.set(source, cast);
     }
     return cast;

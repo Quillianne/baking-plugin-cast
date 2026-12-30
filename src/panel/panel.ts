@@ -28,6 +28,7 @@ const pcs = find<HTMLSelectElement>("target");
 let state: CastState = {
   match: false,
   camera: false,
+  wanted: null,
   replay: false,
   hud: null,
   view: null,
@@ -55,6 +56,11 @@ function create<K extends keyof HTMLElementTagNameMap>(
 
 function press(button: HTMLElement, pressed: boolean): void {
   button.setAttribute("aria-pressed", String(pressed));
+}
+
+/** Safari loses a click when the text under it is replaced before the button is released. */
+function say(element: HTMLElement, content: string): void {
+  if (element.textContent !== content) element.textContent = content;
 }
 
 // Asking
@@ -112,10 +118,18 @@ function showScore(match: Match | null): void {
 // Camera
 
 const players = new Map<number, HTMLButtonElement>();
+/** While the game opens a replay again, some players are missing for a moment. */
+const BACK_MS = 3000;
+let missingSince: number | null = null;
 
 /** Buttons are kept from one state to the next, so that a click is never lost. */
 function showPlayers(match: Match | null): void {
-  const present = match?.players.filter((player) => player.team === 0 || player.team === 1) ?? [];
+  const present = match?.players.filter(({ team, name }) => name !== "" && (team === 0 || team === 1)) ?? [];
+  if (state.camera && present.length < players.size) {
+    missingSince ??= performance.now();
+    if (performance.now() - missingSince < BACK_MS) return;
+  }
+  missingSince = null;
   for (const [shortcut, button] of players) {
     if (!present.some((player) => player.shortcut === shortcut)) {
       button.remove();
@@ -131,7 +145,7 @@ function showPlayers(match: Match | null): void {
       );
       column.insertBefore(button, next ?? null);
     }
-    showPlayer(button, player, match?.target?.shortcut === player.shortcut);
+    showPlayer(button, player, (state.wanted ?? match?.target?.shortcut) === player.shortcut);
   }
   press(find("ball"), state.camera && match?.target === null);
 }
@@ -152,8 +166,8 @@ function addPlayer({ shortcut }: Player): HTMLButtonElement {
 function showPlayer(button: HTMLButtonElement, player: Player, followed: boolean): void {
   const car = "value" in player.car ? player.car.value : null;
   const [name, boost, gauge] = button.querySelectorAll("span");
-  if (name) name.textContent = player.name;
-  if (boost) boost.textContent = car ? String(Math.round(car.boost)) : "";
+  if (name) say(name, player.name);
+  if (boost) say(boost, car ? String(Math.round(car.boost)) : "");
   if (gauge) gauge.hidden = !car;
   button.style.setProperty("--boost", `${car?.boost ?? 0}%`);
   button.style.setProperty("--team", teamColor(player.team));
@@ -207,14 +221,14 @@ function showPause(): void {
   const button = find<HTMLButtonElement>("pause");
   button.disabled = !state.match;
   button.classList.toggle("confirm", confirming !== 0);
-  button.textContent = confirming ? text.confirmPause : text.pause;
+  say(button, confirming ? text.confirmPause : text.pause);
   press(button, state.match && paused);
   find<HTMLButtonElement>("resume").disabled = !state.match;
   find("situation").textContent = situation(game?.match ?? null, paused);
 }
 
 // A replay that stands still sends nothing new.
-setInterval(showPause, 250);
+setInterval(show, 250);
 
 find("pause").onclick = pause;
 find("resume").onclick = resume;
@@ -543,6 +557,9 @@ baking.watch<Target>(`${CONTRACT}/target`, (next) => {
   document.documentElement.style.removeProperty("--team-0");
   document.documentElement.style.removeProperty("--team-1");
   furthest = 0;
+  // Those of the other game leave at once.
+  for (const button of players.values()) button.remove();
+  players.clear();
   show();
   stopFollowing?.();
   stopFollowing = baking.game.onState(

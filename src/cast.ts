@@ -5,6 +5,7 @@
  * here, with a reason, is the only way for the caller to know.
  */
 
+import { Aim, commandOf, type Shot } from "./aim.ts";
 import type { Command, GameEvent, GameState, Match } from "@bakingcore/sdk";
 import type { CastState, Inputs, Moment, Settings, Timeline } from "./contract.ts";
 import type { Answer, MomentPlace, ReplayAnalysis, ReplayEvent } from "./replays.ts";
@@ -18,6 +19,8 @@ export interface Outside {
   read(name: string): Promise<Answer<ReplayAnalysis>>;
   /** The Replays plugin goes there, and takes the camera as the user wants. */
   go(to: MomentPlace): Promise<void>;
+  /** Whether the Replays plugin starts the open replay on the user. */
+  startsOnMe(): Promise<Answer<boolean | null>>;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -38,6 +41,12 @@ const REOPENING_MS = 15_000;
 const COMMAND_DELAY_MS = 1000;
 /** The other PC may be away, or its user may still have to accept. */
 const RETRY_MS = 3000;
+/** How long a replay that disappears may only be opening again. */
+const BACK_MS = 3000;
+/** Between two questions about a replay that opens. */
+const ASK_MS = 500;
+/** By then, whoever watches a replay has their view. */
+const OPENS_MS = 15_000;
 
 interface OpenReplay {
   /** Tells one replay from the next. */
@@ -45,10 +54,19 @@ interface OpenReplay {
   fileName: string | null;
   file: ReplayAnalysis | null;
   moments: Moment[];
+  /** The view that was asked for, which stays when the game opens it again. */
+  view: CastState["view"];
 }
 
 export class Cast {
   #controlled = true;
+  /** Shown by the Analysis page, whose bar controls it too. */
+  shown = false;
+  readonly #aim = new Aim();
+  /** A replay that was just opened, and has no view of its own yet. */
+  #opening: { replay: OpenReplay; until: number; askAt: number } | null = null;
+  /** A state came before: what is open then was opened since. */
+  #started = false;
   settings: Settings;
   readonly #outside: Outside;
   #match: Match | null = null;
@@ -85,7 +103,8 @@ export class Cast {
   get state(): CastState {
     return {
       match: this.#match !== null,
-      camera: this.#match !== null && this.#match.perspective !== "player",
+      camera: this.#hasCamera() || this.#isComingBack(),
+      wanted: this.#aim.player,
       replay: this.#inReplay(),
       hud: this.#hud,
       view: this.#view,
@@ -116,8 +135,30 @@ export class Cast {
       this.#speed = 1;
     }
     this.#followReplay();
+    this.#aim.see(this.#hasCamera() ? match : null, Date.now());
+    this.#started = true;
     this.#hideHud();
     this.#publishState();
+  }
+
+  /** To call often, since a replay that is paused sends nothing. */
+  tick(now = Date.now()): void {
+    const command = this.#aim.next(this.#hasCamera() ? this.#match : null, now);
+    if (command) {
+      this.#outside.send(command).catch((error: Error) => {
+        this.#aim.forget();
+        this.#outside.warn(`the camera did not move: ${error.message}`);
+      });
+    }
+    this.#startOnDirector(now);
+    this.#publishState();
+  }
+
+  /** The Replays plugin put the camera on a player. */
+  cameraPut(): void {
+    this.#opening = null;
+    this.#aim.forget();
+    this.#setView("PlayerView");
   }
 
   /** Without the file, goals are only known once they were seen. */
@@ -147,29 +188,17 @@ export class Cast {
   }
 
   async followBall(): Promise<void> {
-    this.#needCamera();
-    await this.#outside.send({ Command: "ChangePOV", Data: { Focus: "Ball" } });
     // The view of a player is left, and the game does not say for which one.
-    this.#view = null;
-    this.#publishState();
+    await this.#move({ player: null }, null);
   }
 
   async followPlayer({ shortcut }: Inputs["followPlayer"]): Promise<void> {
-    const { players } = this.#needCamera();
-    if (!players.some((player) => player.shortcut === shortcut)) {
-      throw new Error(`no player has the shortcut ${shortcut}`);
-    }
-    await this.#outside.send({ Command: "ChangePOV", Data: { Focus: String(shortcut) } });
     // The game goes to the view of this player by itself.
-    this.#view = "PlayerView";
-    this.#publishState();
+    await this.#move({ player: shortcut }, "PlayerView");
   }
 
   async setView({ view }: Inputs["setView"]): Promise<void> {
-    this.#needCamera();
-    await this.#outside.send({ Command: "ChangePOV", Data: { Perspective: view } });
-    this.#view = view;
-    this.#publishState();
+    await this.#move({ view }, view);
   }
 
   async setPaused({ paused }: Inputs["setPaused"]): Promise<void> {
@@ -248,6 +277,75 @@ export class Cast {
     this.#hideHud();
   }
 
+  /** At once, or as soon as the game has opened the replay again. */
+  async #move(shot: Shot, view: CastState["view"]): Promise<void> {
+    const player = "player" in shot ? shot.player : null;
+    const isHere = player === null || this.#match?.players.some(({ shortcut }) => shortcut === player);
+    const later = this.#isComingBack() || (this.#inReplay() && !this.#aim.isReady(Date.now()));
+    if (!later) {
+      this.#needCamera();
+      if (!isHere) throw new Error(`no player has the shortcut ${player}`);
+      await this.#outside.send(commandOf(shot));
+    }
+    // Whoever chooses keeps their choice.
+    this.#opening = null;
+    this.#aim.ask(shot, !later, Date.now());
+    this.#setView(view);
+  }
+
+  #setView(view: CastState["view"]): void {
+    this.#view = view;
+    const replay = this.#lastReplay();
+    if (replay) replay.view = view;
+    this.#publishState();
+  }
+
+  /**
+   * A replay starts with the director, unless the user already chose a view or the
+   * Replays plugin starts it on them.
+   */
+  #startOnDirector(now: number): void {
+    const opening = this.#opening;
+    if (!opening || now < opening.askAt) return;
+    if (now > opening.until) {
+      this.#opening = null;
+      return;
+    }
+    if (this.#replay !== opening.replay || !this.#hasCamera() || !this.#aim.isReady(now)) return;
+    if (!this.#controlled && !this.shown) {
+      this.#opening = null;
+      return;
+    }
+    opening.askAt = Infinity;
+    this.#outside.startsOnMe().then(
+      async ({ value, problem }) => {
+        if (this.#opening !== opening) return;
+        // Without an answer, the camera is left alone.
+        if (problem === null && value === null) opening.askAt = Date.now() + ASK_MS;
+        else this.#opening = null;
+        if (value === true) this.#setView("PlayerView");
+        if (value === false) await this.setView({ view: "Camera_Director" });
+      },
+    ).catch((error: Error) => {
+      if (this.#opening === opening) this.#opening = null;
+      this.#outside.warn(`the replay did not start with the director: ${error.message}`);
+    });
+  }
+
+  #hasCamera(): boolean {
+    return this.#match !== null && this.#match.perspective !== "player";
+  }
+
+  /** After a move, the game closes the replay for a moment. */
+  #isComingBack(): boolean {
+    return (
+      this.#replay === null &&
+      this.#closed !== null &&
+      Date.now() - this.#closed.at < BACK_MS &&
+      this.#match?.perspective !== "player"
+    );
+  }
+
   #needMatch(): Match {
     if (!this.#match) {
       throw new Error("no match is open");
@@ -257,7 +355,7 @@ export class Cast {
 
   #needCamera(): Match {
     const match = this.#needMatch();
-    if (!this.state.camera) {
+    if (!this.#hasCamera()) {
       throw new Error("the camera only moves for a spectator or in a replay");
     }
     return match;
@@ -345,13 +443,18 @@ export class Cast {
       if (last && (fileName === null || fileName === last.fileName)) {
         // The same one again, with its marks.
         last.key = replayKey;
+        this.#view = last.view;
         if (this.#replay !== last) {
           this.#replay = last;
           this.#outside.changed("timeline");
         }
         return;
       }
-      this.#replay = { key: replayKey, fileName, file: null, moments: [] };
+      this.#replay = { key: replayKey, fileName, file: null, moments: [], view: null };
+      this.#aim.forget();
+      // One that was there before this plugin is left as it is.
+      const isNew = this.#started && fileName !== null;
+      this.#opening = isNew ? { replay: this.#replay, until: Date.now() + OPENS_MS, askAt: 0 } : null;
       this.#lastSeek = null;
       this.#outside.changed("timeline");
       void this.#read(this.#replay);

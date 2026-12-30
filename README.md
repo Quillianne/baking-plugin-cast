@@ -24,6 +24,11 @@ the HUD and the replays, through the game's official
 - **When the game runs on [another PC](https://github.com/Quillianne/BakingCore/blob/main/docs/link.md)**,
   the replays are those saved there. That PC has to let this one control its game,
   and to have the Replays plugin. The panel offers to propose it.
+- **A replay starts with the director**, where the game chooses the cameras, unless the
+  Replays plugin starts it on you. A view that you chose stays when you move in the
+  replay.
+- **A player that you choose while the game opens the replay again** is followed as soon
+  as it is there.
 - **With several PCs linked**, the panel shows which one it controls, and lets you
   change it. This does not follow the main match of the app, so that a pause never
   goes to the wrong game.
