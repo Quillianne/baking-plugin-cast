@@ -14,6 +14,7 @@ import {
 import { clockAt, clockText } from "../clock.ts";
 import { REPLAYS, type Answer, type Problem, type ReplayInfo } from "../replays.ts";
 import { Stillness } from "./still.ts";
+import { teamColors } from "./teams.ts";
 import { text, translatePage } from "./text.ts";
 
 const CONFIRM_MS = 3000;
@@ -101,10 +102,14 @@ function showScore(match: Match | null): void {
   if (!match) return;
   for (const [number, id] of ["blue", "orange"].entries()) {
     const team = match.teams.find((team) => team.number === number);
-    find(id).textContent = team ? `${team.name} ${team.score}` : "";
+    const [name, score] = find(id).children;
+    if (name) name.textContent = team?.name ?? "";
+    if (score) score.textContent = team ? String(team.score) : "";
     // Kept while the game opens the replay again, when it gives no team.
     if (team?.primaryColor) {
-      document.documentElement.style.setProperty(`--team-${number}`, team.primaryColor);
+      const { ground, text } = teamColors(team.primaryColor);
+      document.documentElement.style.setProperty(`--team-${number}`, ground);
+      document.documentElement.style.setProperty(`--on-team-${number}`, text);
     }
   }
   const { seconds, overtime } = match.clock;
@@ -554,8 +559,9 @@ baking.watch<Target>(`${CONTRACT}/target`, (next) => {
   stopConfirming();
   picker.close();
   game = null;
-  document.documentElement.style.removeProperty("--team-0");
-  document.documentElement.style.removeProperty("--team-1");
+  for (const name of ["--team-0", "--team-1", "--on-team-0", "--on-team-1"]) {
+    document.documentElement.style.removeProperty(name);
+  }
   furthest = 0;
   // Those of the other game leave at once.
   for (const button of players.values()) button.remove();

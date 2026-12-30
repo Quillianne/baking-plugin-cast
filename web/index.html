@@ -4,27 +4,33 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
     <title>Cast</title>
-    <link rel="stylesheet" href="panel.css" />
+    <link rel="stylesheet" href="style.css" />
     <script type="module" src="panel.js"></script>
   </head>
   <body>
-    <header>
-      <div id="score">
-        <span class="team" id="blue"></span>
-        <span id="clock"></span>
-        <span class="team" id="orange"></span>
+    <aside>
+      <div id="score" hidden>
+        <div class="team" id="blue">
+          <h2 class="tall"></h2>
+          <output></output>
+        </div>
+        <strong id="clock"></strong>
+        <div class="team" id="orange">
+          <h2 class="tall"></h2>
+          <output></output>
+        </div>
       </div>
       <p id="situation"></p>
       <label id="target-label" hidden>
         <span data-text="target"></span>
         <select id="target"></select>
       </label>
-    </header>
+    </aside>
 
     <main>
       <section aria-labelledby="camera-title">
         <h2 id="camera-title" data-text="camera"></h2>
-        <p class="note" id="camera-note"></p>
+        <p class="soft" id="camera-note"></p>
         <div id="targets">
           <div class="players" id="players-0"></div>
           <button id="ball"><span data-text="ball"></span><kbd>B</kbd></button>
@@ -55,7 +61,7 @@
           <h2 id="replay-title" data-text="replay"></h2>
           <button id="open" data-text="openReplay"></button>
         </div>
-        <p class="note" id="replay-note"></p>
+        <p class="soft" id="replay-note"></p>
         <div id="replay">
           <div id="track">
             <div id="markers"></div>
@@ -85,14 +91,14 @@
 
     <dialog id="picker" aria-labelledby="picker-title">
       <div class="heading">
-        <h2 id="picker-title" data-text="openReplay"></h2>
+        <h2 id="picker-title" class="tall" data-text="openReplay"></h2>
         <button id="close" data-text="close"></button>
       </div>
-      <p class="note" id="leaves" data-text="leavesMatch"></p>
+      <p class="soft" id="leaves" data-text="leavesMatch"></p>
       <input type="search" id="search" />
       <ul id="replays"></ul>
-      <p class="note" id="no-replay" data-text="noReplay"></p>
-      <button id="propose" data-text="propose" hidden></button>
+      <p class="soft" id="no-replay" data-text="noReplay"></p>
+      <button id="propose" class="main" data-text="propose" hidden></button>
     </dialog>
   </body>
 </html>
