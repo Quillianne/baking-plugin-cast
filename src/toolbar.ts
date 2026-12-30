@@ -100,7 +100,8 @@ export default function showBar({ host, baking, language }: Given): () => void {
       if (button.textContent !== label) button.textContent = label;
       button.disabled = look.disabled ?? false;
       button.setAttribute("aria-pressed", String(look.lit ?? false));
-      const color = key.startsWith("blue") ? "var(--blue)" : "var(--orange)";
+      // Replays has had colours made for words since 1.16.
+      const color = key.startsWith("blue") ? "var(--blue-text, var(--blue))" : "var(--orange-text, var(--orange))";
       if (/\d$/.test(key) && !look.lit) button.style.color = color;
       else button.style.color = "";
     }
