@@ -15,6 +15,10 @@
   "uses": { "baking.replays": "1.0" },
   "extends": [
     {
+      "point": "baking.replays@1/toolbars",
+      "entry": { "id": "cast", "title": "Cast", "module": "toolbar.js" }
+    },
+    {
       "point": "baking.stream-deck@1/keys",
       "entry": {
         "group": { "en": "Cast", "fr": "Cast" },

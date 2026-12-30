@@ -21,14 +21,22 @@ const panel = {
   alias: { "@bakingcore/sdk": "/sdk.js" },
   external: ["/sdk.js"],
 };
+/** The bar in the Analysis page of Replays, which imports it. */
+const toolbar = {
+  entryPoints: ["src/toolbar.ts"],
+  outfile: "dist/web/toolbar.js",
+  bundle: true,
+  format: "esm",
+  target: "es2022",
+};
 const copy = () => cp("web", "dist/web", { recursive: true });
 
 await copy();
 if (process.argv.includes("--watch")) {
-  for (const options of [logic, panel]) {
+  for (const options of [logic, panel, toolbar]) {
     await (await context({ ...options, logLevel: "info" })).watch();
   }
   watch("web", () => void copy().catch(console.error));
 } else {
-  await Promise.all([build(logic), build(panel)]);
+  await Promise.all([logic, panel, toolbar].map((options) => build(options)));
 }
