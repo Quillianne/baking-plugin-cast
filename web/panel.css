@@ -291,11 +291,31 @@ select {
   border-radius: 2px;
 }
 
-/* Smaller and neutral, so that the goals stand out. */
-#markers .highlight {
+/* Smaller, so that the goals stand out. Hollow for what did not go in. */
+#markers :is(.save, .shot, .crossbar) {
+  border: 2px solid var(--team, var(--quiet));
+  background: none;
+}
+
+#markers .crossbar,
+#moments .crossbar {
+  border-radius: 0;
+  rotate: 45deg;
+}
+
+#markers :is(.shot, .crossbar, .demolition, .highlight) {
   width: 8px;
   min-height: 8px;
   margin: 4px 0 0 -4px;
+}
+
+#markers .demolition {
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+}
+
+#markers .highlight {
   background: var(--quiet);
 }
 
@@ -352,37 +372,14 @@ select {
   margin: 0;
 }
 
+#moments :is(.save, .shot, .crossbar) {
+  border: 2px solid var(--team, var(--quiet));
+  background: none;
+}
+
 #moments .mark {
   border-radius: 2px;
   background: var(--accent);
-}
-
-#results summary {
-  cursor: pointer;
-}
-
-#results table {
-  width: 100%;
-  margin-top: 8px;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
-
-#results th,
-#results td {
-  padding: 5px 8px;
-  border-top: 1px solid var(--line);
-  text-align: right;
-}
-
-#results th:first-child {
-  text-align: left;
-}
-
-#results thead th {
-  border: 0;
-  font-weight: 400;
-  color: var(--quiet);
 }
 
 #lead {
@@ -435,11 +432,6 @@ dialog::backdrop {
 
 #replays .result {
   font-variant-numeric: tabular-nums;
-}
-
-#folder-label {
-  display: grid;
-  gap: 4px;
 }
 
 #problem {

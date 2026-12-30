@@ -3,32 +3,20 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import { Baking, type Match } from "@bakingcore/sdk";
-import type { CastState, ReplayChoice, Timeline } from "../src/contract.ts";
-import { gameFolders } from "../src/replay-folder.ts";
-import { replayBytes } from "./replay-bytes.ts";
+import type { CastState, Timeline } from "../src/contract.ts";
 
 const program = process.env.BAKING;
 const options = { skip: program ? false : "set BAKING to the path of `baking`", timeout: 30_000 };
 const plugin = fileURLToPath(new URL("..", import.meta.url));
+const replays = fileURLToPath(new URL("replays", import.meta.url));
 
 /** Starts the app and connects in place of the panel. */
 async function start(context: TestContext, scenario: string, port: number) {
-  const home = await mkdtemp(join(tmpdir(), "cast-home-"));
-  const [demos] = gameFolders(home, undefined);
-  assert.ok(program && demos);
-  await mkdir(demos, { recursive: true });
-  // The simulator gives this name to the replay that it opens on request.
-  const goals = [{ frame: 1500, player: "Brioche", team: 0 }];
-  await writeFile(join(demos, "Simulated match 2.replay"), replayBytes({ title: "Final", goals }));
-
-  const app = spawn(program, ["dev", plugin, "--scenario", scenario, "--port", String(port)], {
-    env: { ...process.env, HOME: home, USERPROFILE: home, OneDrive: "" },
+  assert.ok(program);
+  const app = spawn(program, ["dev", plugin, replays, "--scenario", scenario, "--port", String(port)], {
     stdio: ["ignore", "pipe", "inherit"],
   });
   context.after(async () => {
@@ -36,7 +24,6 @@ async function start(context: TestContext, scenario: string, port: number) {
       app.kill("SIGINT");
       await once(app, "exit");
     }
-    await rm(home, { recursive: true });
   });
   let output = "";
   let url: string | undefined;
@@ -53,7 +40,7 @@ async function start(context: TestContext, scenario: string, port: number) {
 }
 
 function ask(baking: Baking, name: string, input?: unknown): Promise<unknown> {
-  return baking.call(`baking.cast@1/${name}`, input);
+  return baking.call(`baking.cast@2/${name}`, input);
 }
 
 /** Waits for a value that suits, among those received. */
@@ -74,7 +61,7 @@ const inMatch = (baking: Baking, suits: (match: Match) => boolean) =>
     (match) => match !== null && suits(match),
   );
 const inState = (baking: Baking, suits: (state: CastState) => boolean) =>
-  until<CastState>((listener) => baking.watch("baking.cast@1/state", listener), suits);
+  until<CastState>((listener) => baking.watch("baking.cast@2/state", listener), suits);
 
 test("a spectator moves the camera, pauses, then opens a replay", options, async (context) => {
   const { baking } = await start(context, "spectator", 4811);
@@ -91,12 +78,10 @@ test("a spectator moves the camera, pauses, then opens a replay", options, async
   await inState(baking, (state) => state.hud === false);
   await assert.rejects(ask(baking, "setSpeed", { speed: 2 }), /no replay is open/);
 
-  const [choice] = (await ask(baking, "listReplays")) as ReplayChoice[];
-  assert.equal(choice?.name, "Final");
-  await ask(baking, "loadReplay", { file: choice.file });
+  await baking.call("baking.replays@1/open", { name: "final" });
   const timeline = await until<Timeline | null>(
-    (listener) => baking.watch("baking.cast@1/timeline", listener),
-    (timeline) => timeline?.moments.length === 1,
+    (listener) => baking.watch("baking.cast@2/timeline", listener),
+    (timeline) => timeline?.seconds === 300,
   );
   assert.equal(timeline?.title, "Final");
   await ask(baking, "setSpeed", { speed: 0 });

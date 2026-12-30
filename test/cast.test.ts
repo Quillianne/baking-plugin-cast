@@ -1,17 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { after, test } from "node:test";
-import { setImmediate, setTimeout } from "node:timers/promises";
+import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import type { Command, GameEvent, Match } from "@bakingcore/sdk";
 import { Cast } from "../src/cast.ts";
 import type { Settings } from "../src/contract.ts";
-import type { ReplaySource } from "../src/linked-replays.ts";
-import { replayBytes } from "./replay-bytes.ts";
+import type { Answer, ReplayAnalysis } from "../src/replays.ts";
 
-const folder = await mkdtemp(join(tmpdir(), "cast-"));
-after(() => rm(folder, { recursive: true }));
+type Read = (name: string) => Promise<Answer<ReplayAnalysis>>;
+const nowhere: Read = async () => Promise.reject(new Error("there is no such replay"));
 
 function match(changes: Partial<Match> = {}): Match {
   const player = (shortcut: number, team: number) => ({ shortcut, team, name: `P${shortcut}` });
@@ -43,27 +39,27 @@ function goal(name: string | null): GameEvent {
   } as GameEvent;
 }
 
-function start(settings: Partial<Settings> = {}, replays: Partial<ReplaySource> = {}, source?: string) {
+function start(settings: Partial<Settings> = {}, read: Read = nowhere) {
   const sent: Command[] = [];
   const changes: string[] = [];
+  const gone: unknown[] = [];
+  const broken = { yes: false };
   const cast = new Cast(
     {
       send: async (command) => void sent.push(command),
       changed: (what) => changes.push(what),
-      warn: (message) => assert.fail(message),
-      folders: [folder],
-      replays: {
-        list: async () => assert.fail("the game is on this PC"),
-        header: async () => assert.fail("the game is on this PC"),
-        ...replays,
+      warn: (message) => assert.match(message, /no such replay/),
+      read,
+      go: async (to) => {
+        if (broken.yes) throw new Error("no such replay any more");
+        gone.push(to);
       },
     },
     settings,
-    source,
   );
   const show = (open: Match | null) =>
     cast.update({ connection: "connected", match: open });
-  return { cast, sent, changes, show };
+  return { cast, sent, changes, gone, broken, show };
 }
 
 test("a player cannot move the camera, and is told why", async () => {
@@ -212,109 +208,70 @@ test("remembers the goals it sees when the file is not found", async () => {
   assert.equal(cast.timeline, null);
 });
 
-test("takes the goals and the length from the file of the replay", async () => {
-  const goals = [{ frame: 1500, player: "Brioche", team: 0 }];
-  await writeFile(join(folder, "final.replay"), replayBytes({ title: "Final", goals }));
-  const { cast, sent, show } = start();
+const moment = { player: "Brioche", team: 0, other: null, epic: false };
+const final: ReplayAnalysis = {
+  title: "Final",
+  seconds: 300,
+  framesPerSecond: 30,
+  events: [
+    { ...moment, kind: "save", seconds: 30, other: "Bagel", epic: true },
+    { ...moment, kind: "goal", seconds: 50 },
+  ],
+};
+
+test("takes the moments and the length from the Replays plugin", async () => {
+  const { cast, sent, gone, broken, show } = start({}, async (name) => {
+    assert.equal(name, "final");
+    return { value: final, problem: null };
+  });
   show(replay(0, "final"));
   cast.addMark();
-  while (cast.timeline?.seconds === null) await setTimeout(5);
+  await setImmediate();
   const { title, seconds, moments } = cast.timeline ?? assert.fail();
-  assert.deepEqual([title, seconds, moments.length], ["Final", 300, 2]);
+  assert.deepEqual([title, seconds], ["Final", 300]);
+  assert.deepEqual(
+    moments.map(({ kind, other, epic }) => [kind, other, epic]),
+    [
+      ["mark", null, false],
+      ["save", "Bagel", true],
+      ["goal", null, false],
+    ],
+  );
   show(replay(50, "final"));
   cast.event(goal("Brioche"));
-  assert.equal(cast.timeline?.moments.length, 2);
-  await cast.goToMoment({ id: moments[1]?.id ?? -1 });
+  assert.equal(cast.timeline?.moments.length, 3);
+  // Replays goes there, since it also takes the camera to the scorer.
+  await cast.goToMoment({ id: moments[2]?.id ?? -1 });
+  assert.deepEqual([sent, gone], [[], [{ seconds: 45, player: "Brioche", team: 0 }]]);
+  broken.yes = true;
+  await cast.goToMoment({ id: moments[2]?.id ?? -1 });
   assert.deepEqual(sent, [{ Command: "SeekReplay", Data: { Frame: 1350 } }]);
 });
 
-test("gives the highlights and the players of the file", async () => {
-  const players = [
-    { name: "Brioche", team: 0, bot: false, score: 420, goals: 1, assists: 0, saves: 2, shots: 3 },
-  ];
-  const goals = [{ frame: 1500, player: "Brioche", team: 0 }];
-  const file = replayBytes({ goals, highlights: [900], players });
-  const path = join(folder, "highlights.replay");
-  await writeFile(path, file);
-  const { cast, sent, show } = start();
-  show(replay(0, "highlights"));
-  assert.deepEqual(cast.timeline?.players, []);
-  while (cast.timeline?.seconds === null) await setTimeout(5);
-  assert.deepEqual(cast.timeline?.players, players);
-  assert.deepEqual(
-    cast.timeline?.moments.map(({ kind }) => kind),
-    ["goal"],
+test("asks again until the other PC accepts, and no longer than the replay", async (context) => {
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  let asked = 0;
+  const { cast, show } = start({}, async () =>
+    ++asked < 3 ? { value: null, problem: "refused" } : { value: final, problem: null },
   );
-  const [first] = cast.timeline?.highlights ?? [];
-  assert.equal(first?.seconds, 30);
-  await cast.goToMoment({ id: first?.id ?? -1 });
-  assert.deepEqual(sent, [{ Command: "SeekReplay", Data: { Frame: 750 } }]);
-  await rm(path);
-});
-
-test("opens a replay by name, or by path outside of the game's folder", async () => {
-  const other = await mkdtemp(join(tmpdir(), "cast-other-"));
-  after(() => rm(other, { recursive: true }));
-  await writeFile(join(folder, "final.replay"), replayBytes({ title: "Final" }));
-  await writeFile(join(other, "away.replay"), replayBytes({}));
-  const { cast, sent } = start({ replayFolder: other });
-  const choices = await cast.listReplays();
-  assert.deepEqual(choices.map(({ name }) => name).sort(), ["Final", "away"]);
-  for (const { file } of choices.sort((a, b) => a.name.localeCompare(b.name))) {
-    await cast.loadReplay({ file });
-  }
-  assert.deepEqual(sent, [
-    { Command: "LoadReplay", Data: { Path: join(other, "away.replay") } },
-    { Command: "LoadReplay", Data: { FileName: "final" } },
-  ]);
-});
-
-test("opens the replays of the PC where the game runs, not those of this one", async () => {
-  await writeFile(join(folder, "here.replay"), replayBytes({ title: "Here" }));
-  const goals = [{ frame: 600, player: "Brioche", team: 0 }];
-  const files: Record<string, Buffer> = {
-    there: replayBytes({ title: "There", score: [1, 0], goals }),
-    broken: Buffer.from("not a replay"),
+  const later = async () => {
+    await setImmediate();
+    context.mock.timers.tick(3000);
+    await setImmediate();
   };
-  const asked: string[] = [];
-  const { cast, sent, show } = start(
-    { replayFolder: folder },
-    {
-      list: async (source) => {
-        assert.equal(source, "pc-1");
-        return Object.keys(files).map((name) => ({ name, savedAt: 1000 }));
-      },
-      header: async (name) => {
-        asked.push(name);
-        const file = files[name.toLowerCase()];
-        if (!file) throw new Error("there is no such replay");
-        return file.toString("base64");
-      },
-    },
-    "pc-1",
-  );
-  show(null);
-  const choices = await cast.listReplays();
-  assert.deepEqual(
-    choices.map(({ file, name, score }) => [file, name, score]),
-    [
-      ["there", "There", [1, 0]],
-      ["broken", "broken", null],
-    ],
-  );
-  await cast.listReplays();
-  assert.deepEqual(asked, ["there", "broken", "broken"], "a header is kept once received");
-  await cast.loadReplay({ file: "there" });
-  await assert.rejects(cast.loadReplay({ file: join(folder, "here.replay") }), /another PC/);
-  assert.deepEqual(sent, [{ Command: "LoadReplay", Data: { FileName: "there" } }]);
+  show(replay(0, "final"));
+  await later();
+  assert.equal(cast.timeline?.seconds, null);
+  await later();
+  assert.equal(cast.timeline?.seconds, 300);
+  await later();
+  assert.equal(asked, 3);
 
-  show(replay(5, "There"));
-  while (cast.timeline?.seconds === null) await setTimeout(5);
-  assert.deepEqual([cast.timeline?.title, cast.timeline?.moments.length], ["There", 1]);
-  // The goals are then added as they are seen.
-  show(replay(5, "gone"));
-  await setImmediate();
-  assert.deepEqual(cast.timeline?.moments, []);
+  asked = 0;
+  show(replay(0, "other"));
+  show(null);
+  await later();
+  assert.equal(asked, 1);
 });
 
 /** What BakingCore gives when the game opens the replay again after a move. */
