@@ -2,7 +2,7 @@
 
 import type { CameraView } from "@bakingcore/sdk";
 import type { Look } from "./keys.ts";
-import type { ReplayEvent } from "./replays.ts";
+import type { ReplayEvent, Tick } from "./replays.ts";
 
 export const CONTRACT = "baking.cast@2";
 
@@ -41,6 +41,8 @@ export interface Timeline {
   seconds: number | null;
   /** Turns the frame that the game gives into the seconds used here. */
   framesPerSecond: number;
+  /** The clock of the match when it changes, when the Replays plugin knows it. */
+  clock?: Tick[];
   moments: Moment[];
 }
 

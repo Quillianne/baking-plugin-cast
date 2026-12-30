@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import type { Command, GameEvent, Match } from "@bakingcore/sdk";
+import { clockAt } from "../src/clock.ts";
 import { Cast } from "../src/cast.ts";
 import type { Settings } from "../src/contract.ts";
 import type { Answer, ReplayAnalysis } from "../src/replays.ts";
@@ -249,6 +250,15 @@ test("takes the moments and the length from the Replays plugin", async () => {
   broken.yes = true;
   await cast.goToMoment({ id: moments[2]?.id ?? -1 });
   assert.deepEqual(sent, [{ Command: "SeekReplay", Data: { Frame: 1350 } }]);
+});
+
+test("writes the times on the clock of the match", async () => {
+  const value: ReplayAnalysis = { ...final, clock: [[0, 300, false], [49, 251, false], [290, 0, true], [294, 1, true]] };
+  const { cast, show } = start({}, async () => ({ value, problem: null }));
+  show(replay(0, "final"));
+  assert.equal(clockAt(cast.timeline, 50), "0:50");
+  await setImmediate();
+  assert.deepEqual([0, 50, 292, 295].map((seconds) => clockAt(cast.timeline, seconds)), ["5:00", "4:11", "+0:00", "+0:01"]);
 });
 
 test("goes to an attack once, from where it began", async () => {

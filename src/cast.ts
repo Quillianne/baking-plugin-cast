@@ -121,6 +121,7 @@ export class Cast {
       title: file?.title ?? fileName,
       seconds: file?.seconds ?? null,
       framesPerSecond: this.#fps(),
+      ...(file?.clock && { clock: file.clock }),
       moments,
     };
   }

@@ -19,7 +19,8 @@ the HUD and the replays, through the game's official
   that it was already paused. In a replay, the panel sees it from the position.
 - **The moments of a replay**, which are goals, saves, shots, crossbars and
   demolitions, come from the Replays plugin, so they are there before the replay is
-  watched. What happened in the same attack is one moment, from where it began. If the
+  watched. Their times are those of the clock of the match. What happened in the same
+  attack is one moment, from where it began. If the
   replay is not found, each goal is added once it was seen.
 - **When the game runs on [another PC](https://github.com/Quillianne/BakingCore/blob/main/docs/link.md)**,
   the replays are those saved there. That PC has to let this one control its game,

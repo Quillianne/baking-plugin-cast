@@ -11,6 +11,7 @@ import {
   type Target,
   type Timeline,
 } from "../contract.ts";
+import { clockAt, clockText } from "../clock.ts";
 import { REPLAYS, type Answer, type Problem, type ReplayInfo } from "../replays.ts";
 import { Stillness } from "./still.ts";
 import { text, translatePage } from "./text.ts";
@@ -86,11 +87,6 @@ function showProblem(problem: string): void {
 
 // Score and situation
 
-function clockText(seconds: number): string {
-  const whole = Math.max(Math.floor(seconds), 0);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
-}
-
 function situation(match: Match | null, paused: boolean): string {
   if (game?.connection !== "connected") return text.noGame;
   if (!match) return text.noMatch;
@@ -112,7 +108,7 @@ function showScore(match: Match | null): void {
     }
   }
   const { seconds, overtime } = match.clock;
-  find("clock").textContent = `${overtime ? "+" : ""}${clockText(seconds)}`;
+  find("clock").textContent = clockText(seconds, overtime);
 }
 
 // Camera
@@ -248,10 +244,14 @@ function length(): number {
   return Math.max(timeline?.seconds ?? furthest, 1);
 }
 
+/** On the clock of the match. */
+const timeOf = (seconds: number) => clockAt(timeline, seconds);
+
 function showTime(seconds: number): void {
-  const total = timeline?.seconds;
-  find("time").textContent = clockText(seconds) + (total ? ` / ${clockText(total)}` : "");
-  slider.setAttribute("aria-valuetext", clockText(seconds));
+  // A clock that goes down says by itself how much is left.
+  const total = timeline?.clock ? null : timeline?.seconds;
+  find("time").textContent = timeOf(seconds) + (total ? ` / ${timeOf(total)}` : "");
+  slider.setAttribute("aria-valuetext", timeOf(seconds));
 }
 
 function showPosition(match: Match | null): void {
@@ -301,7 +301,7 @@ function showTimeline(): void {
   );
   const markers = moments.map((moment) => {
     const marker = create("button", moment.kind);
-    marker.title = `${clockText(moment.seconds)} ${text.tell(moment)}`;
+    marker.title = `${timeOf(moment.seconds)} ${text.tell(moment)}`;
     marker.dataset.seconds = String(moment.seconds);
     // The list below offers the same to the keyboard.
     marker.tabIndex = -1;
@@ -315,7 +315,7 @@ function showTimeline(): void {
     const go = create("button", "go");
     const dot = create("span", `dot ${moment.kind}`);
     dot.style.setProperty("--team", teamColor(moment.team));
-    go.append(create("time", "", clockText(moment.seconds)), dot, text.tell(moment));
+    go.append(create("time", "", timeOf(moment.seconds)), dot, text.tell(moment));
     go.onclick = () => call("goToMoment", { id: moment.id });
     item.append(go);
     if (moment.kind === "mark") {
