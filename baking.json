@@ -1,7 +1,7 @@
 {
   "id": "baking.cast",
   "name": "Cast",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "api": 2,
   "description": "Camera, pause, HUD and replay controls for casters.",
   "author": "Quillianne",
@@ -9,19 +9,19 @@
   "logic": { "node": "dist/main.js" },
   "web": "dist/web",
   "pages": {
-    "controls": { "kind": "panel", "title": "Cast", "file": "index.html" }
+    "controls": { "kind": "panel", "title": { "en": "Cast", "fr": "Régie" }, "file": "index.html" }
   },
   "provides": ["contracts/cast.json"],
   "uses": { "baking.replays": "1.11" },
   "extends": [
     {
       "point": "baking.replays@1/toolbars",
-      "entry": { "id": "cast", "title": "Cast", "module": "toolbar.js" }
+      "entry": { "id": "cast", "title": { "en": "Cast", "fr": "Régie" }, "module": "toolbar.js" }
     },
     {
       "point": "baking.stream-deck@1/keys",
       "entry": {
-        "group": { "en": "Cast", "fr": "Cast" },
+        "group": { "en": "Cast", "fr": "Régie" },
         "state": "baking.cast@2/keys",
         "press": "baking.cast@2/pressKey",
         "keys": [
@@ -37,7 +37,7 @@
         "state": "baking.cast@2/keys",
         "press": "baking.cast@2/pressKey",
         "keys": [
-          { "id": "ball", "title": { "en": "Ball", "fr": "Balle" } },
+          { "id": "ball", "title": { "en": "Ball", "fr": "Ballon" } },
           { "id": "director", "title": { "en": "Director", "fr": "Réalisateur" } },
           { "id": "blue1", "title": { "en": "Player blue 1", "fr": "Joueur bleu 1" } },
           { "id": "blue2", "title": { "en": "Player blue 2", "fr": "Joueur bleu 2" } },

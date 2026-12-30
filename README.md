@@ -35,7 +35,7 @@ the HUD and the replays, through the game's official
   goes to the wrong game.
 - **The HUD can hide by itself** at each match, never while you play.
 
-It needs the Replays plugin, which has the statistics and an Analysis page. A bar at
+It needs the Replays plugin, which has the statistics and a page of its own. A bar at
 the top of that page has the main controls of this panel. It acts on the PC whose match
 or replay the page shows, whatever this panel controls.
 

@@ -122,7 +122,7 @@ const fr: typeof en = {
   target: "PC contrôlé",
   thisPc: "Ce PC",
   otherPc: "Un autre PC",
-  ball: "Balle",
+  ball: "Ballon",
   space: "Espace",
   pause: "Pause",
   confirmPause: "Confirmer la pause",
