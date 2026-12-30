@@ -232,6 +232,11 @@ select {
   text-align: left;
 }
 
+/* The boost changes under the mouse, which must not lose the click. */
+.player * {
+  pointer-events: none;
+}
+
 .player .name {
   overflow: hidden;
   font-weight: 600;

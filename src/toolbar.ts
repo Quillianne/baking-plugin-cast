@@ -95,8 +95,9 @@ export default function showBar({ host, baking, language }: Given): () => void {
       button.hidden = !look || empty || (REPLAY_ONLY.includes(key) && !replay);
       if (!look) continue;
       const title = say(look.title);
-      button.textContent =
-        key === "pause" && confirming ? words.confirm : key === "hud" ? `${title} HUD` : title;
+      const label = key === "pause" && confirming ? words.confirm : key === "hud" ? `${title} HUD` : title;
+      // Safari loses a click when the text under it is replaced before the button is released.
+      if (button.textContent !== label) button.textContent = label;
       button.disabled = look.disabled ?? false;
       button.setAttribute("aria-pressed", String(look.lit ?? false));
       const color = key.startsWith("blue") ? "var(--blue)" : "var(--orange)";
