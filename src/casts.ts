@@ -9,8 +9,9 @@ import type { Command, GameEvent, GameState, SourceInfo } from "@bakingcore/sdk"
 import { Cast, THIS_PC, type Outside } from "./cast.ts";
 import type { Inputs, Settings, Target } from "./contract.ts";
 
-export interface AllOutside extends Omit<Outside, "send" | "changed"> {
+export interface AllOutside extends Omit<Outside, "send" | "changed" | "read"> {
   send(command: Command, source: string): Promise<void>;
+  read(name: string, source: string): ReturnType<Outside["read"]>;
   /** Called after each change of what the plugin publishes. */
   changed(what: "state" | "timeline" | "settings" | "target"): void;
 }
@@ -107,12 +108,12 @@ export class Casts {
         {
           ...outside,
           send: (command) => outside.send(command, source),
+          read: (name) => outside.read(name, source),
           changed: (what) => {
             if (what !== "settings" && source === this.#source) outside.changed(what);
           },
         },
         settings,
-        source,
       );
       cast.controlled = source === this.#source;
       this.#casts.set(source, cast);

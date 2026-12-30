@@ -1,7 +1,8 @@
-import { BakingError, ErrorCode, connect } from "@bakingcore/sdk";
+import { connect } from "@bakingcore/sdk";
 import { Casts } from "./casts.ts";
 import { CONTRACT, type Inputs, type Settings } from "./contract.ts";
 import { CastKeys } from "./keys.ts";
+import { REPLAYS } from "./replays.ts";
 
 /** Enough to know where a replay is. The panel follows its match by itself. */
 const STATES_PER_SECOND = 10;
@@ -10,18 +11,6 @@ const baking = await connect();
 
 function report(error: Error): void {
   baking.log.error(error.message);
-}
-
-/** The SDK has no function for this yet. */
-async function ask<T>(method: string, params: Record<string, unknown>): Promise<T> {
-  try {
-    return (await baking.request(method, params)) as T;
-  } catch (error) {
-    if (error instanceof BakingError && error.code === ErrorCode.UnknownMethod) {
-      throw new Error("update BakingCore to open the replays of another PC");
-    }
-    throw error;
-  }
 }
 
 const values = {
@@ -41,10 +30,7 @@ const casts = new Casts(
       }
     },
     warn: (message) => baking.log.warn(message),
-    replays: {
-      list: (source) => ask("replays.list", { source }),
-      header: (name, source) => ask("replays.header", { name, source }),
-    },
+    read: (name, source) => baking.call(`${REPLAYS}/read`, { source, name }, { timeoutMs: 40_000 }),
   },
   (await baking.storage.get<Partial<Settings>>("settings")) ?? {},
   await baking.storage.get<string>("target"),
@@ -66,8 +52,6 @@ const functions = [
   "setView",
   "setPaused",
   "setHud",
-  "listReplays",
-  "loadReplay",
   "seek",
   "skip",
   "setSpeed",

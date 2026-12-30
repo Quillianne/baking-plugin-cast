@@ -1,27 +1,25 @@
 {
   "id": "baking.cast",
   "name": "Cast",
-  "version": "1.3.0",
+  "version": "2.0.0",
   "api": 1,
   "description": "Camera, pause, HUD and replay controls for casters.",
   "author": "Quillianne",
   "license": "GPL-3.0-or-later",
-  "access": {
-    "files": "Reads the replays saved by the game, on this PC or on the linked one where it runs, to list them and show their goals, highlights and statistics. It never changes them."
-  },
   "logic": { "node": "dist/main.js" },
   "web": "dist/web",
   "pages": {
     "controls": { "kind": "panel", "title": "Cast", "file": "index.html" }
   },
   "provides": ["contracts/cast.json"],
+  "uses": { "baking.replays": "1.0" },
   "extends": [
     {
       "point": "baking.stream-deck@1/keys",
       "entry": {
         "group": { "en": "Cast", "fr": "Cast" },
-        "state": "baking.cast@1/keys",
-        "press": "baking.cast@1/pressKey",
+        "state": "baking.cast@2/keys",
+        "press": "baking.cast@2/pressKey",
         "keys": [
           { "id": "pause", "title": { "en": "Pause or resume", "fr": "Pause ou reprise" } },
           { "id": "hud", "title": { "en": "Show or hide the HUD", "fr": "Afficher ou masquer le HUD" } }
@@ -32,8 +30,8 @@
       "point": "baking.stream-deck@1/keys",
       "entry": {
         "group": { "en": "Camera", "fr": "Caméra" },
-        "state": "baking.cast@1/keys",
-        "press": "baking.cast@1/pressKey",
+        "state": "baking.cast@2/keys",
+        "press": "baking.cast@2/pressKey",
         "keys": [
           { "id": "ball", "title": { "en": "Ball", "fr": "Balle" } },
           { "id": "blue1", "title": { "en": "Player blue 1", "fr": "Joueur bleu 1" } },
@@ -51,8 +49,8 @@
       "point": "baking.stream-deck@1/keys",
       "entry": {
         "group": { "en": "Replay", "fr": "Replay" },
-        "state": "baking.cast@1/keys",
-        "press": "baking.cast@1/pressKey",
+        "state": "baking.cast@2/keys",
+        "press": "baking.cast@2/pressKey",
         "keys": [
           { "id": "back", "title": { "en": "Back 5 seconds", "fr": "Reculer de 5 secondes" } },
           { "id": "forward", "title": { "en": "Forward 5 seconds", "fr": "Avancer de 5 secondes" } },

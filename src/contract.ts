@@ -1,9 +1,9 @@
 /** The types of `contracts/cast.json`. */
 
 import type { CameraView } from "@bakingcore/sdk";
-import type { PlayerResult } from "./replay-file.ts";
+import type { ReplayMoment } from "./replays.ts";
 
-export const CONTRACT = "baking.cast@1";
+export const CONTRACT = "baking.cast@2";
 
 export interface CastState {
   match: boolean;
@@ -20,18 +20,10 @@ export interface Target {
   pcs: { source: string; name: string }[];
 }
 
-export interface Moment {
+/** From the Replays plugin, or added by the user. */
+export interface Moment extends Omit<ReplayMoment, "kind"> {
   id: number;
-  kind: "goal" | "mark";
-  seconds: number;
-  player: string | null;
-  team: number | null;
-}
-
-/** A moment that the game kept in the file, without saying what it is. */
-export interface Highlight {
-  id: number;
-  seconds: number;
+  kind: ReplayMoment["kind"] | "mark";
 }
 
 export interface Timeline {
@@ -40,25 +32,13 @@ export interface Timeline {
   /** Turns the frame that the game gives into the seconds used here. */
   framesPerSecond: number;
   moments: Moment[];
-  /** Apart from the moments, whose kinds others already rely on. */
-  highlights: Highlight[];
-  /** At the end of the match. Empty when the file was not found. */
-  players: PlayerResult[];
 }
 
 export interface Settings {
   hideHud: boolean;
   leadSeconds: number;
-  replayFolder: string | null;
+  /** Every moment, and not only the goals and the marks. */
   showHighlights: boolean;
-}
-
-export interface ReplayChoice {
-  file: string;
-  name: string;
-  savedAt: number;
-  score: [number, number] | null;
-  map: string | null;
 }
 
 /** The speeds offered for a replay. */
@@ -79,8 +59,6 @@ export interface Inputs {
   setView: { view: CameraView };
   setPaused: { paused: boolean };
   setHud: { visible: boolean };
-  listReplays: void;
-  loadReplay: { file: string };
   seek: { seconds: number };
   skip: { seconds: number };
   setSpeed: { speed: number };

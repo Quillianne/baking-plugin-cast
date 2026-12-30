@@ -7,11 +7,11 @@ import {
   type CastState,
   type Inputs,
   type Moment,
-  type ReplayChoice,
   type Settings,
   type Target,
   type Timeline,
 } from "../contract.ts";
+import { REPLAYS, type Answer, type Problem, type ReplayInfo } from "../replays.ts";
 import { Stillness } from "./still.ts";
 import { text, translatePage } from "./text.ts";
 
@@ -24,6 +24,7 @@ const baking = await connect();
 let game: GameState | null = null;
 /** The PC that the commands go to. */
 let target = "local";
+const pcs = find<HTMLSelectElement>("target");
 let state: CastState = {
   match: false,
   camera: false,
@@ -259,12 +260,6 @@ function showPosition(match: Match | null): void {
   }
 }
 
-function momentName({ kind, player }: Shown): string {
-  if (kind === "mark") return text.markName;
-  if (kind === "highlight") return text.highlight;
-  return player ? text.goalBy(player) : text.goal;
-}
-
 /** Follows the colors of the teams, which may come after the timeline. */
 function teamColor(team: number | null): string {
   return team === null ? "" : `var(--team-${team})`;
@@ -277,27 +272,22 @@ function placeMarkers(): void {
   }
 }
 
-type Shown = Omit<Moment, "kind"> & { kind: Moment["kind"] | "highlight" };
-
 /** What is on the bar and in the list, in order. */
-function shownMoments(): Shown[] {
-  if (!timeline) return [];
-  const kept = highlights ? timeline.highlights : [];
-  const extra = kept.map((moment) => ({
-    ...moment,
-    kind: "highlight" as const,
-    player: null,
-    team: null,
-  }));
-  return [...timeline.moments, ...extra].sort((a, b) => a.seconds - b.seconds);
+function shownMoments(): Moment[] {
+  const moments = timeline?.moments ?? [];
+  return highlights
+    ? moments
+    : moments.filter(({ kind }) => kind === "goal" || kind === "mark");
 }
 
 function showTimeline(): void {
   const moments = shownMoments();
-  find("highlights-label").hidden = !timeline?.highlights.length;
+  find("highlights-label").hidden = !timeline?.moments.some(
+    ({ kind }) => kind !== "goal" && kind !== "mark",
+  );
   const markers = moments.map((moment) => {
     const marker = create("button", moment.kind);
-    marker.title = `${clockText(moment.seconds)} ${momentName(moment)}`;
+    marker.title = `${clockText(moment.seconds)} ${text.tell(moment)}`;
     marker.dataset.seconds = String(moment.seconds);
     // The list below offers the same to the keyboard.
     marker.tabIndex = -1;
@@ -311,7 +301,7 @@ function showTimeline(): void {
     const go = create("button", "go");
     const dot = create("span", `dot ${moment.kind}`);
     dot.style.setProperty("--team", teamColor(moment.team));
-    go.append(create("time", "", clockText(moment.seconds)), dot, momentName(moment));
+    go.append(create("time", "", clockText(moment.seconds)), dot, text.tell(moment));
     go.onclick = () => call("goToMoment", { id: moment.id });
     item.append(go);
     if (moment.kind === "mark") {
@@ -326,27 +316,6 @@ function showTimeline(): void {
   find("markers").replaceChildren(...markers);
   find("moments").replaceChildren(...items);
   placeMarkers();
-}
-
-/** Closed until it is asked for, since it tells how the match ends. */
-function showResults(): void {
-  const players = (timeline?.players ?? []).toSorted(
-    (a, b) => a.team - b.team || b.score - a.score,
-  );
-  find("results").hidden = players.length === 0;
-  find("players-results").replaceChildren(
-    ...players.map(({ name, team, bot, score, goals, assists, saves, shots }) => {
-      const row = create("tr");
-      const who = create("th");
-      const dot = create("span", "dot");
-      dot.style.setProperty("--team", teamColor(team));
-      who.scope = "row";
-      who.append(dot, bot ? `${name} (${text.bot})` : name);
-      const numbers = [score, goals, assists, saves, shots];
-      row.append(who, ...numbers.map((value) => create("td", "", String(value))));
-      return row;
-    }),
-  );
 }
 
 find<HTMLInputElement>("highlights").onchange = (event) =>
@@ -389,40 +358,52 @@ find<HTMLInputElement>("lead").onchange = (event) => {
 
 const picker = find<HTMLDialogElement>("picker");
 const search = find<HTMLInputElement>("search");
-let choices: ReplayChoice[] = [];
+let choices: ReplayInfo[] = [];
+
+/** The Replays plugin reads the files, on the PC of the game. */
+async function ask<T>(name: string, input: object): Promise<Answer<T> | string> {
+  const params = { source: target, ...input };
+  return baking
+    .call<Answer<T>>(`${REPLAYS}/${name}`, params, { timeoutMs: 40_000 })
+    .catch((error: Error) => text.failed(error.message));
+}
+
+function explain(problem: Problem): string {
+  const pc = pcs.selectedOptions[0]?.textContent ?? text.otherPc;
+  return text.problems[problem](pc);
+}
 
 async function listReplays(): Promise<void> {
-  let note = text.noReplay;
-  try {
-    choices = await baking.call<ReplayChoice[]>(`${CONTRACT}/listReplays`);
-  } catch (error) {
-    choices = [];
-    note = text.failed(error instanceof Error ? error.message : String(error));
-  }
-  find("no-replay").textContent = note;
-  // Another PC only opens the replays of its game.
-  find("folder-label").hidden = target !== "local";
+  const answer = await ask<ReplayInfo[]>("list", {});
+  const problem = typeof answer === "string" ? null : answer.problem;
+  choices = typeof answer === "string" ? [] : (answer.value ?? []);
+  find("no-replay").textContent =
+    typeof answer === "string" ? answer : problem ? explain(problem) : text.noReplay;
+  find("propose").hidden = problem !== "missing" && problem !== "refused";
   showChoices();
 }
 
 function showChoices(): void {
   const wanted = search.value.trim().toLowerCase();
   const items = choices
-    .filter(({ name }) => name.toLowerCase().includes(wanted))
-    .map(({ file, name, savedAt, score }) => {
+    .filter(({ title, name }) => (title ?? name).toLowerCase().includes(wanted))
+    .map(({ name, title, savedAt, score }) => {
       const button = create("button");
       const when = new Date(savedAt).toLocaleString(undefined, {
         dateStyle: "medium",
         timeStyle: "short",
       });
       button.append(
-        create("span", "name", name),
+        create("span", "name", title ?? name),
         create("span", "result", score?.join(" – ") ?? ""),
         create("span", "when", when),
       );
-      button.onclick = () => {
+      button.onclick = async () => {
         picker.close();
-        void call("loadReplay", { file });
+        // The picker already said that this leaves the match.
+        const answer = await ask("open", { name, evenPlaying: true });
+        if (typeof answer === "string") showProblem(answer);
+        else if (answer.problem) showProblem(explain(answer.problem));
       };
       const item = create("li");
       item.append(button);
@@ -433,6 +414,13 @@ function showChoices(): void {
   search.hidden = choices.length === 0;
 }
 
+find("propose").onclick = async () => {
+  const answer = await ask("propose", {});
+  const problem = typeof answer === "string" ? answer : answer.problem && explain(answer.problem);
+  find("no-replay").textContent = problem ?? text.asked;
+  find("propose").hidden = true;
+};
+
 search.placeholder = text.search;
 search.setAttribute("aria-label", text.search);
 search.oninput = showChoices;
@@ -442,11 +430,6 @@ find("open").onclick = () => {
   void listReplays();
 };
 find("close").onclick = () => picker.close();
-find<HTMLInputElement>("folder").onchange = async (event) => {
-  const folder = (event.target as HTMLInputElement).value.trim();
-  await call("configure", { replayFolder: folder || null });
-  await listReplays();
-};
 
 // Keyboard
 
@@ -523,14 +506,12 @@ baking.watch<CastState>(`${CONTRACT}/state`, (next) => {
   showState();
 });
 baking.watch<Timeline | null>(`${CONTRACT}/timeline`, (next) => {
-  if (next?.title !== timeline?.title) find<HTMLDetailsElement>("results").open = false;
   timeline = next;
   showTimeline();
-  showResults();
   showState();
 });
 baking.watch<Settings>(`${CONTRACT}/settings`, (settings) => {
-  const { hideHud, leadSeconds, replayFolder, showHighlights } = settings;
+  const { hideHud, leadSeconds, showHighlights } = settings;
   find<HTMLInputElement>("highlights").checked = showHighlights;
   if (highlights !== showHighlights) {
     highlights = showHighlights;
@@ -538,11 +519,9 @@ baking.watch<Settings>(`${CONTRACT}/settings`, (settings) => {
   }
   find<HTMLInputElement>("auto-hud").checked = hideHud;
   find<HTMLInputElement>("lead").value = String(leadSeconds);
-  find<HTMLInputElement>("folder").value = replayFolder ?? "";
 });
 // The game of the PC that the commands go to, whichever match the app shows.
 let stopFollowing: (() => void) | undefined;
-const pcs = find<HTMLSelectElement>("target");
 
 baking.watch<Target>(`${CONTRACT}/target`, (next) => {
   pcs.replaceChildren(

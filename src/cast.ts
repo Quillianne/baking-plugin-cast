@@ -5,39 +5,25 @@
  * here, with a reason, is the only way for the caller to know.
  */
 
-import { dirname } from "node:path";
 import type { Command, GameEvent, GameState, Match } from "@bakingcore/sdk";
-import {
-  type CastState,
-  type Highlight,
-  type Inputs,
-  type Moment,
-  type ReplayChoice,
-  type Settings,
-  type Timeline,
-} from "./contract.ts";
-import { LinkedReplays, type ReplaySource } from "./linked-replays.ts";
-import { ReplayFolders, gameFolders, type SavedReplay } from "./replay-folder.ts";
+import type { CastState, Inputs, Moment, Settings, Timeline } from "./contract.ts";
+import type { Answer, ReplayAnalysis } from "./replays.ts";
 
 export interface Outside {
   send(command: Command): Promise<void>;
   /** Called after each change of what the plugin publishes. */
   changed(what: "state" | "timeline" | "settings"): void;
   warn(message: string): void;
-  /** The replays of a game that runs on another PC. */
-  replays: ReplaySource;
-  /** Where the game of this PC saves its replays. */
-  folders?: string[];
+  /** What the Replays plugin says of a replay, on the PC of its game. */
+  read(name: string): Promise<Answer<ReplayAnalysis>>;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   hideHud: false,
   leadSeconds: 5,
-  replayFolder: null,
   showHighlights: true,
 };
 
-const LISTED_REPLAYS = 50;
 const DEFAULT_FPS = 30;
 /** How BakingCore calls the game of this PC. */
 export const THIS_PC = "local";
@@ -48,25 +34,21 @@ export const THIS_PC = "local";
 const REOPENING_MS = 15_000;
 /** The state takes a moment to show the effect of a command. */
 const COMMAND_DELAY_MS = 1000;
+/** The other PC may be away, or its user may still have to accept. */
+const RETRY_MS = 3000;
 
 interface OpenReplay {
   /** Tells one replay from the next. */
   key: string;
   fileName: string | null;
-  file: SavedReplay | null;
+  file: ReplayAnalysis | null;
   moments: Moment[];
-  highlights: Highlight[];
 }
 
 export class Cast {
   #controlled = true;
   settings: Settings;
   readonly #outside: Outside;
-  readonly #gameFolders: string[];
-  readonly #replays = new ReplayFolders();
-  readonly #linkedReplays: LinkedReplays;
-  /** The PC of the game, which may be another one. */
-  readonly #source: string;
   #match: Match | null = null;
   #matchKey: string | null = null;
   #hud: boolean | null = null;
@@ -83,11 +65,8 @@ export class Cast {
   #nextId = 1;
   #published = "";
 
-  constructor(outside: Outside, settings: Partial<Settings> = {}, source = THIS_PC) {
-    this.#source = source;
+  constructor(outside: Outside, settings: Partial<Settings> = {}) {
     this.#outside = outside;
-    this.#linkedReplays = new LinkedReplays(outside.replays);
-    this.#gameFolders = outside.folders ?? gameFolders();
     this.settings = { ...DEFAULT_SETTINGS, ...settings };
   }
 
@@ -116,14 +95,12 @@ export class Cast {
     if (!this.#replay) {
       return null;
     }
-    const { file, fileName, moments, highlights } = this.#replay;
+    const { file, fileName, moments } = this.#replay;
     return {
-      title: file?.header?.title ?? fileName,
-      seconds: this.#length(),
+      title: file?.title ?? fileName,
+      seconds: file?.seconds ?? null,
       framesPerSecond: this.#fps(),
       moments,
-      highlights,
-      players: file?.header?.players ?? [],
     };
   }
 
@@ -143,7 +120,7 @@ export class Cast {
 
   /** Without the file, goals are only known once they were seen. */
   event(event: GameEvent): void {
-    if (event.type !== "goalReplayed" || !this.#replay || this.#replay.file?.header) {
+    if (event.type !== "goalReplayed" || !this.#replay || this.#replay.file) {
       return;
     }
     const position = this.#position();
@@ -161,6 +138,8 @@ export class Cast {
         seconds: position,
         player: scorer?.name ?? null,
         team: scorer?.team ?? null,
+        other: null,
+        epic: false,
       });
     }
   }
@@ -202,29 +181,6 @@ export class Cast {
     this.#publishState();
   }
 
-  async listReplays(): Promise<ReplayChoice[]> {
-    const replays = this.#isLinked()
-      ? await this.#linkedReplays.list(this.#source, LISTED_REPLAYS)
-      : await this.#replays.list(this.#folders(), LISTED_REPLAYS);
-    return replays.map(({ file, path, savedAt, header }) => ({
-      // The game finds by name only what is in its own folder.
-      file: path === null || this.#gameFolders.includes(dirname(path)) ? file : path,
-      name: header?.title ?? file,
-      savedAt,
-      score: header?.score ?? null,
-      map: header?.map ?? null,
-    }));
-  }
-
-  async loadReplay({ file }: Inputs["loadReplay"]): Promise<void> {
-    const isPath = /[\\/]/.test(file);
-    if (isPath && this.#isLinked()) {
-      throw new Error("the game runs on another PC, which only opens its own replays");
-    }
-    const Data = isPath ? { Path: file } : { FileName: file };
-    await this.#outside.send({ Command: "LoadReplay", Data });
-  }
-
   async seek({ seconds }: Inputs["seek"]): Promise<void> {
     this.#needReplay();
     await this.#seekTo(seconds);
@@ -247,12 +203,12 @@ export class Cast {
   }
 
   async goToMoment({ id }: Inputs["goToMoment"]): Promise<void> {
-    const { moments, highlights } = this.#needReplay();
-    const moment = [...moments, ...highlights].find((moment) => moment.id === id);
+    const { moments } = this.#needReplay();
+    const moment = moments.find((moment) => moment.id === id);
     if (!moment) {
       throw new Error("this moment does not exist any more");
     }
-    const lead = "kind" in moment && moment.kind === "mark" ? 0 : this.settings.leadSeconds;
+    const lead = moment.kind === "mark" ? 0 : this.settings.leadSeconds;
     await this.#seekTo(moment.seconds - lead);
   }
 
@@ -262,7 +218,7 @@ export class Cast {
     if (seconds === null) {
       throw new Error("the game does not say where the replay is");
     }
-    this.#add({ kind: "mark", seconds, player: null, team: null });
+    this.#add({ kind: "mark", seconds, player: null, team: null, other: null, epic: false });
   }
 
   removeMark({ id }: Inputs["removeMark"]): void {
@@ -278,9 +234,6 @@ export class Cast {
       this.#hudHiddenFor = null;
     }
     this.#hideHud();
-    if (changes.replayFolder !== undefined && this.#replay && !this.#replay.file) {
-      void this.#findFile(this.#replay);
-    }
   }
 
   #needMatch(): Match {
@@ -305,23 +258,8 @@ export class Cast {
     return this.#replay;
   }
 
-  /** The game runs on another PC, so the files of this one are of no use. */
-  #isLinked(): boolean {
-    return this.#source !== THIS_PC;
-  }
-
-  #folders(): string[] {
-    const { replayFolder } = this.settings;
-    return replayFolder ? [...this.#gameFolders, replayFolder] : this.#gameFolders;
-  }
-
   #fps(): number {
-    return this.#replay?.file?.header?.framesPerSecond ?? DEFAULT_FPS;
-  }
-
-  #length(): number | null {
-    const frames = this.#replay?.file?.header?.frames;
-    return frames ? frames / this.#fps() : null;
+    return this.#replay?.file?.framesPerSecond ?? DEFAULT_FPS;
   }
 
   /**
@@ -343,7 +281,7 @@ export class Cast {
   }
 
   async #seekTo(seconds: number): Promise<void> {
-    const target = Math.min(Math.max(seconds, 0), this.#length() ?? Infinity);
+    const target = Math.min(Math.max(seconds, 0), this.#replay?.file?.seconds ?? Infinity);
     // A game that gives no frame only has its own time to go by.
     const byTime = this.#match?.replayPosition?.frame === null;
     const Data = byTime ? { TimeSeconds: target } : { Frame: Math.round(target * this.#fps()) };
@@ -401,36 +339,37 @@ export class Cast {
         }
         return;
       }
-      this.#replay = { key: replayKey, fileName, file: null, moments: [], highlights: [] };
+      this.#replay = { key: replayKey, fileName, file: null, moments: [] };
       this.#lastSeek = null;
       this.#outside.changed("timeline");
-      void this.#findFile(this.#replay);
+      void this.#read(this.#replay);
     }
   }
 
-  /** The file gives the goals and the length before the replay is watched. */
-  async #findFile(replay: OpenReplay): Promise<void> {
-    const name = replay.fileName;
-    if (!name) {
+  /** The file gives the moments and the length before the replay is watched. */
+  async #read(replay: OpenReplay): Promise<void> {
+    if (!replay.fileName) {
       return;
     }
-    const file = this.#isLinked()
-      ? await this.#linkedReplays.find(this.#source, name)
-      : await this.#replays.find(this.#folders(), name);
+    const { value } = await this.#outside.read(replay.fileName).catch((error: Error) => {
+      this.#outside.warn(`the replay was not read: ${error.message}`);
+      return { value: null, problem: "unreadable" };
+    }).then((answer) => {
+      if (answer.problem !== null && answer.problem !== "unreadable") {
+        setTimeout(() => this.#replay === replay && void this.#read(replay), RETRY_MS);
+      }
+      return answer;
+    });
     // Another replay may have been opened in the meantime.
-    if (!file?.header || this.#replay !== replay) {
+    if (!value || this.#replay !== replay) {
       return;
     }
-    replay.file = file;
-    replay.moments = replay.moments.filter((moment) => moment.kind === "mark");
-    for (const { frame, player, team } of file.header.goals) {
-      const seconds = frame / file.header.framesPerSecond;
-      this.#add({ kind: "goal", seconds, player: player || null, team });
-    }
-    const { framesPerSecond } = file.header;
-    replay.highlights = file.header.highlights
-      .map((frame) => ({ id: this.#nextId++, seconds: frame / framesPerSecond }))
-      .sort((a, b) => a.seconds - b.seconds);
+    replay.file = value;
+    const marks = replay.moments.filter((moment) => moment.kind === "mark");
+    const moments = value.events.map(({ kind, seconds, player, team, other, epic }) => {
+      return { id: this.#nextId++, kind, seconds, player, team, other, epic };
+    });
+    replay.moments = [...marks, ...moments].sort((a, b) => a.seconds - b.seconds);
     this.#outside.changed("timeline");
   }
 

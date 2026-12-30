@@ -1,5 +1,10 @@
 /** The words of the panel, in the language of the computer. */
 
+import type { Moment } from "../contract.ts";
+import type { Problem } from "../replays.ts";
+
+type Told = Pick<Moment, "kind" | "player" | "other" | "epic">;
+
 const en = {
   camera: "Camera",
   match: "Match",
@@ -18,21 +23,11 @@ const en = {
   openReplay: "Open a replay",
   mark: "Mark this moment",
   leadBefore: "Go back to",
-  leadAfter: "seconds before a goal or a highlight",
-  highlight: "Highlight",
-  highlights: "Show the highlights",
-  results: "Statistics at the end of the match",
-  player: "Player",
-  points: "Score",
-  goals: "Goals",
-  assists: "Assists",
-  saves: "Saves",
-  shots: "Shots",
-  bot: "bot",
+  leadAfter: "seconds before each moment",
+  highlights: "Show saves, shots and other moments",
   close: "Close",
   leavesMatch: "Opening a replay leaves the current match.",
   noReplay: "No replay found. The game only creates files for the replays you save.",
-  otherFolder: "Look in this folder too",
   search: "Search by name",
   remove: "Remove this mark",
   noGame: "Rocket League is not connected",
@@ -44,12 +39,33 @@ const en = {
   paused: "Paused",
   cameraNote: "The camera only moves for a spectator or in a replay.",
   replayNote: "Open a replay to move through it and slow it down.",
-  goal: "Goal",
-  goalBy: (player: string) => `Goal by ${player}`,
-  markName: "Mark",
   position: "Position in the replay",
   boost: "Boost",
   failed: (reason: string) => `Not done: ${reason}`,
+  propose: "Offer to install Replays there",
+  asked: "Request sent. Someone has to accept on that PC.",
+  problems: {
+    offline: (pc: string) => `${pc} is not connected.`,
+    missing: (pc: string) => `The Replays plugin is missing on ${pc}, or is too old.`,
+    refused: (pc: string) => `${pc} does not share its replays yet.`,
+    commands: (pc: string) => `${pc} takes no commands from here.`,
+  } satisfies Record<Problem, (pc: string) => string>,
+  tell({ kind, player, other, epic }: Told): string {
+    const names = {
+      goal: "Goal",
+      save: epic ? "Epic save" : "Save",
+      shot: "Shot",
+      crossbar: "Crossbar",
+      demolition: "Demolition",
+      highlight: "Highlight",
+      mark: "Mark",
+    };
+    const by = player ? `${names[kind]} by ${player}` : names[kind];
+    if (!other) return by;
+    if (kind === "goal") return `${by}, pass from ${other}`;
+    if (kind === "save") return `${by} on a shot by ${other}`;
+    return player ? `${player} demolished ${other}` : `${other} was demolished`;
+  },
   views: {
     PlayerView: "Player's view",
     SoftAttach: "Loosely attached",
@@ -78,21 +94,11 @@ const fr: typeof en = {
   openReplay: "Ouvrir un replay",
   mark: "Marquer ce moment",
   leadBefore: "Revenir",
-  leadAfter: "secondes avant un but ou un temps fort",
-  highlight: "Temps fort",
-  highlights: "Afficher les temps forts",
-  results: "Statistiques de fin de match",
-  player: "Joueur",
-  points: "Score",
-  goals: "Buts",
-  assists: "Passes",
-  saves: "Arrêts",
-  shots: "Tirs",
-  bot: "bot",
+  leadAfter: "secondes avant chaque moment",
+  highlights: "Afficher aussi les arrêts, les tirs et le reste",
   close: "Fermer",
   leavesMatch: "Ouvrir un replay quitte le match en cours.",
   noReplay: "Aucun replay trouvé. Le jeu crée un fichier seulement pour les replays enregistrés.",
-  otherFolder: "Chercher aussi dans ce dossier",
   search: "Chercher par nom",
   remove: "Retirer ce repère",
   noGame: "Rocket League n’est pas connecté",
@@ -104,12 +110,33 @@ const fr: typeof en = {
   paused: "En pause",
   cameraNote: "La caméra se déplace seulement en spectateur ou dans un replay.",
   replayNote: "Ouvrir un replay permet de s’y déplacer et de le ralentir.",
-  goal: "But",
-  goalBy: (player) => `But de ${player}`,
-  markName: "Repère",
   position: "Position dans le replay",
   boost: "Boost",
   failed: (reason) => `Action impossible : ${reason}`,
+  propose: "Proposer d’y installer Replays",
+  asked: "Demande envoyée. Quelqu’un doit accepter sur ce PC.",
+  problems: {
+    offline: (pc) => `${pc} n’est pas connecté.`,
+    missing: (pc) => `Le plugin Replays manque sur ${pc}, ou il est trop ancien.`,
+    refused: (pc) => `${pc} ne partage pas encore ses replays.`,
+    commands: (pc) => `${pc} n’accepte pas les commandes d’ici.`,
+  },
+  tell({ kind, player, other, epic }) {
+    const names = {
+      goal: "But",
+      save: epic ? "Arrêt épique" : "Arrêt",
+      shot: "Tir",
+      crossbar: "Barre",
+      demolition: "Démolition",
+      highlight: "Temps fort",
+      mark: "Repère",
+    };
+    const by = player ? `${names[kind]} de ${player}` : names[kind];
+    if (!other) return by;
+    if (kind === "goal") return `${by}, passe de ${other}`;
+    if (kind === "save") return `${by} sur un tir de ${other}`;
+    return player ? `${player} a démoli ${other}` : `${other} a été démoli`;
+  },
   views: {
     PlayerView: "Vue du joueur",
     SoftAttach: "Attachée souple",

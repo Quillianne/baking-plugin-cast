@@ -72,22 +72,6 @@
             <input type="checkbox" id="highlights" /><span data-text="highlights"></span>
           </label>
           <ol id="moments"></ol>
-          <details id="results">
-            <summary data-text="results"></summary>
-            <table>
-              <thead>
-                <tr>
-                  <th data-text="player"></th>
-                  <th data-text="points"></th>
-                  <th data-text="goals"></th>
-                  <th data-text="assists"></th>
-                  <th data-text="saves"></th>
-                  <th data-text="shots"></th>
-                </tr>
-              </thead>
-              <tbody id="players-results"></tbody>
-            </table>
-          </details>
           <label id="lead-label">
             <span data-text="leadBefore"></span>
             <input type="number" id="lead" min="0" max="30" step="1" />
@@ -108,10 +92,7 @@
       <input type="search" id="search" />
       <ul id="replays"></ul>
       <p class="note" id="no-replay" data-text="noReplay"></p>
-      <label id="folder-label">
-        <span data-text="otherFolder"></span>
-        <input type="text" id="folder" spellcheck="false" />
-      </label>
+      <button id="propose" data-text="propose" hidden></button>
     </dialog>
   </body>
 </html>

@@ -28,8 +28,7 @@ function start() {
     send: async (command) => void sent.push(command),
     changed: () => {},
     warn: (message) => assert.fail(message),
-    folders: [],
-    replays: { list: async () => [], header: async () => "" },
+    read: async () => ({ value: null, problem: "offline" }),
   });
   let now = 0;
   const keys = new CastKeys(() => cast, () => now);
@@ -91,8 +90,8 @@ test("the HUD and the speed show the last request", async () => {
 
 test("each key of baking.json has a look", async () => {
   const manifest = JSON.parse(await readFile(new URL("../baking.json", import.meta.url), "utf8"));
-  const declared = manifest.extends.flatMap(({ entry }: { entry: { keys: { id: string }[] } }) =>
-    entry.keys.map(({ id }) => id),
+  const declared = manifest.extends.flatMap(({ entry }: { entry: { keys?: { id: string }[] } }) =>
+    (entry.keys ?? []).map(({ id }) => id),
   );
   assert.deepEqual(declared.sort(), Object.keys(start().keys.looks()).sort());
 });

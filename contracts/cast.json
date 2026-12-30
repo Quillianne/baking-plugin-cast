@@ -1,6 +1,6 @@
 {
   "name": "baking.cast",
-  "version": "1.3",
+  "version": "2.0",
   "description": "Drives the camera, the pause, the HUD and the replays of the game of one PC, the target. The game never answers: what is given here is what was asked for, and the camera or the HUD may since have been changed in the game itself.",
   "data": {
     "keys": {
@@ -52,56 +52,27 @@
             "type": "object",
             "properties": {
               "id": { "type": "integer" },
-              "kind": { "enum": ["goal", "mark"] },
+              "kind": { "enum": ["goal", "save", "shot", "crossbar", "demolition", "highlight", "mark"], "description": "A mark was added from here. The rest comes from the Replays plugin, whose contract explains it. Without it, goals come as they are seen." },
               "seconds": { "type": "number" },
               "player": { "type": ["string", "null"] },
-              "team": { "type": ["integer", "null"] }
+              "team": { "type": ["integer", "null"] },
+              "other": { "type": ["string", "null"], "description": "Who passed for a goal, who shot for a save, who was demolished." },
+              "epic": { "type": "boolean" }
             },
-            "required": ["id", "kind", "seconds", "player", "team"]
-          }
-        },
-        "highlights": {
-          "description": "The other moments that the game kept in the file, in order. It does not say what they are. `goToMoment` takes their `id` too.",
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "id": { "type": "integer" },
-              "seconds": { "type": "number" }
-            },
-            "required": ["id", "seconds"]
-          }
-        },
-        "players": {
-          "description": "The players and their statistics at the end of the match. Empty when its file was not found.",
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "name": { "type": "string" },
-              "team": { "type": "integer" },
-              "bot": { "type": "boolean" },
-              "score": { "type": "integer" },
-              "goals": { "type": "integer" },
-              "assists": { "type": "integer" },
-              "saves": { "type": "integer" },
-              "shots": { "type": "integer" }
-            },
-            "required": ["name", "team", "bot", "score", "goals", "assists", "saves", "shots"]
+            "required": ["id", "kind", "seconds", "player", "team", "other", "epic"]
           }
         }
       },
-      "required": ["title", "seconds", "framesPerSecond", "moments", "highlights", "players"]
+      "required": ["title", "seconds", "framesPerSecond", "moments"]
     },
     "settings": {
       "type": "object",
       "properties": {
         "hideHud": { "type": "boolean" },
         "leadSeconds": { "type": "number" },
-        "replayFolder": { "type": ["string", "null"] },
         "showHighlights": { "type": "boolean" }
       },
-      "required": ["hideHud", "leadSeconds", "replayFolder", "showHighlights"]
+      "required": ["hideHud", "leadSeconds", "showHighlights"]
     }
   },
   "functions": {
@@ -156,31 +127,6 @@
         "required": ["visible"]
       }
     },
-    "listReplays": {
-      "description": "The replays saved on the PC where the game runs, the most recent first.",
-      "output": {
-        "type": "array",
-        "items": {
-          "type": "object",
-          "properties": {
-            "file": { "type": "string", "description": "What to give to loadReplay." },
-            "name": { "type": "string" },
-            "savedAt": { "type": "number", "description": "Milliseconds since the Unix epoch." },
-            "score": { "type": ["array", "null"], "items": { "type": "integer" } },
-            "map": { "type": ["string", "null"] }
-          },
-          "required": ["file", "name", "savedAt", "score", "map"]
-        }
-      }
-    },
-    "loadReplay": {
-      "description": "Opens a replay. This leaves the current match.",
-      "input": {
-        "type": "object",
-        "properties": { "file": { "type": "string", "minLength": 1, "description": "Its name in the game, or a full path if the game runs on this PC." } },
-        "required": ["file"]
-      }
-    },
     "seek": {
       "description": "Goes to a time of the replay.",
       "input": {
@@ -206,7 +152,7 @@
       }
     },
     "goToMoment": {
-      "description": "Goes to a mark, or to a few seconds before a goal.",
+      "description": "Goes to a mark, or to a few seconds before another moment.",
       "input": {
         "type": "object",
         "properties": { "id": { "type": "integer" } },
@@ -228,9 +174,8 @@
         "type": "object",
         "properties": {
           "hideHud": { "type": "boolean", "description": "Hide the HUD as soon as the camera can be moved." },
-          "leadSeconds": { "type": "number", "minimum": 0, "maximum": 30, "description": "How long before a goal or a highlight to go back to." },
-          "replayFolder": { "type": ["string", "null"], "description": "One more folder of this PC to look for replays in." },
-          "showHighlights": { "type": "boolean", "description": "Show the highlights on the bar of the panel. The timeline always has them." }
+          "leadSeconds": { "type": "number", "minimum": 0, "maximum": 30, "description": "How long before a moment to go back to." },
+          "showHighlights": { "type": "boolean", "description": "Show every moment on the bar of the panel, and not only goals and marks. The timeline always has them." }
         },
         "additionalProperties": false
       }
