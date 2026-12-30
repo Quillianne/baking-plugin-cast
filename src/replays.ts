@@ -23,10 +23,18 @@ export interface ReplayMoment {
   events: number[];
 }
 
+/**
+ * The clock of the match when it changes: when that is, the seconds that it shows, and
+ * whether this is overtime.
+ */
+export type Tick = [number, number, boolean];
+
 export interface ReplayAnalysis {
   title: string | null;
   seconds: number | null;
   framesPerSecond: number | null;
+  /** Missing for a match without a time limit, and in Replays before 1.13. */
+  clock?: Tick[];
   events: ReplayEvent[];
   moments?: ReplayMoment[];
 }

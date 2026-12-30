@@ -51,6 +51,7 @@
         "title": { "type": ["string", "null"] },
         "seconds": { "type": ["number", "null"], "description": "Its length, when its file was found." },
         "framesPerSecond": { "type": "number", "description": "The seconds of the timeline are frames of the replay divided by this. The time that the game gives runs ahead of them." },
+        "clock": { "type": "array", "items": { "type": "array" }, "description": "The clock of the match each time that it changes: when that is, in the seconds of the timeline, the seconds that it shows, and whether this is overtime. Missing when the Replays plugin does not tell it." },
         "moments": {
           "type": "array",
           "items": {
