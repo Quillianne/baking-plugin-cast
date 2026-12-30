@@ -1,10 +1,14 @@
 {
   "name": "baking.cast",
-  "version": "2.0",
+  "version": "2.1",
   "description": "Drives the camera, the pause, the HUD and the replays of the game of one PC, the target. The game never answers: what is given here is what was asked for, and the camera or the HUD may since have been changed in the game itself.",
   "data": {
     "keys": {
       "description": "How the keys of this plugin look on a Stream Deck, by name. The contract `baking.stream-deck` explains it.",
+      "type": "object"
+    },
+    "bars": {
+      "description": "For the bar of the Analysis page: the same keys for each PC, by its `source`, with `keys` and whether a `replay` is open there.",
       "type": "object"
     },
     "target": {
@@ -80,7 +84,10 @@
       "description": "What the Stream Deck plugin calls when one of these keys is pressed.",
       "input": {
         "type": "object",
-        "properties": { "key": { "type": "string" } },
+        "properties": {
+          "key": { "type": "string" },
+          "source": { "type": "string", "description": "The PC to act on, instead of the target." }
+        },
         "required": ["key"]
       }
     },

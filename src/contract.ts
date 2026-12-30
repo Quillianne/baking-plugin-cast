@@ -1,6 +1,7 @@
 /** The types of `contracts/cast.json`. */
 
 import type { CameraView } from "@bakingcore/sdk";
+import type { Look } from "./keys.ts";
 import type { ReplayMoment } from "./replays.ts";
 
 export const CONTRACT = "baking.cast@2";
@@ -19,6 +20,9 @@ export interface Target {
   source: string;
   pcs: { source: string; name: string }[];
 }
+
+/** What the bar of the Analysis page needs, for each PC. */
+export type Bars = Record<string, { replay: boolean; keys: Record<string, Look | null> }>;
 
 /** From the Replays plugin, or added by the user. */
 export interface Moment extends Omit<ReplayMoment, "kind"> {

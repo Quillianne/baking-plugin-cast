@@ -40,6 +40,12 @@ export class Casts {
     return this.#cast(this.#source);
   }
 
+  /** The one of this PC, whichever is controlled. */
+  on(source: string): Cast {
+    if (!this.#has(source)) throw new Error("this PC is not linked any more");
+    return this.#cast(source);
+  }
+
   get target(): Target {
     return { source: this.#source, pcs: this.#pcs };
   }

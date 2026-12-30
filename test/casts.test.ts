@@ -4,6 +4,7 @@ import { setImmediate } from "node:timers/promises";
 import type { Match } from "@bakingcore/sdk";
 import { Casts } from "../src/casts.ts";
 import type { Settings } from "../src/contract.ts";
+import { CastKeys } from "../src/keys.ts";
 
 const match = (key: string) =>
   ({
@@ -90,6 +91,20 @@ test("each PC keeps its own state, and only the controlled one is published", as
   assert.equal(casts.controlled.state.hud, null);
   casts.setTarget({ source: "local" });
   assert.equal(casts.controlled.state.hud, false);
+});
+
+test("the bar of the Analysis page acts on the PC that it shows, and leaves the choice alone", async () => {
+  const { casts, sent, open } = start({}, "local");
+  casts.follow(sources("local"));
+  open("local");
+  open("pc-1");
+  const keys = new CastKeys(() => casts.on("pc-1"));
+  await keys.press("pause");
+  await keys.press("ball");
+  assert.deepEqual(sent, ["pc-1 SetMatchPaused", "pc-1 ChangePOV"]);
+  assert.equal(casts.target.source, "local");
+  casts.follow(sources("local", ["local"]));
+  await assert.rejects(keys.press("pause"), /not linked/);
 });
 
 test("the HUD hides by itself only on the controlled PC", async () => {

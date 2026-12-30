@@ -74,6 +74,18 @@ test("a spectator moves the camera, pauses, then opens a replay", options, async
   await inMatch(baking, (match) => match.paused);
   await ask(baking, "setPaused", { paused: false });
   await inMatch(baking, (match) => !match.paused);
+  // As the bar of the Analysis page does.
+  type Bars = Record<string, { keys: { pause: { lit?: boolean } } }>;
+  const lit = (yes: boolean) =>
+    until<Bars>(
+      (listener) => baking.watch("baking.cast@2/bars", listener),
+      (bars) => (bars.local?.keys.pause.lit ?? false) === yes,
+    );
+  await ask(baking, "pressKey", { key: "pause", source: "local" });
+  await lit(true);
+  await ask(baking, "pressKey", { key: "pause", source: "local" });
+  await lit(false);
+  await assert.rejects(ask(baking, "pressKey", { key: "pause", source: "gone" }), /not linked/);
   await ask(baking, "setHud", { visible: false });
   await inState(baking, (state) => state.hud === false);
   await assert.rejects(ask(baking, "setSpeed", { speed: 2 }), /no replay is open/);

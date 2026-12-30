@@ -1,6 +1,6 @@
 import { connect } from "@bakingcore/sdk";
 import { Casts } from "./casts.ts";
-import { CONTRACT, type Inputs, type Settings } from "./contract.ts";
+import { CONTRACT, type Bars, type Inputs, type Settings } from "./contract.ts";
 import { CastKeys } from "./keys.ts";
 import { REPLAYS } from "./replays.ts";
 
@@ -47,6 +47,28 @@ function publishKeys(): void {
   baking.publish(`${CONTRACT}/keys`, looks).catch(report);
 }
 
+/** A replay that stands still is noticed for each game apart. */
+const keysOf = new Map<string, CastKeys>();
+function keysOn(source: string): CastKeys {
+  let found = keysOf.get(source);
+  if (!found) {
+    found = new CastKeys(() => casts.on(source));
+    keysOf.set(source, found);
+  }
+  return found;
+}
+let shownBars = "";
+function publishBars(): void {
+  const bars: Bars = {};
+  for (const { source } of casts.target.pcs) {
+    bars[source] = { replay: casts.on(source).state.replay, keys: keysOn(source).looks() };
+  }
+  const text = JSON.stringify(bars);
+  if (text === shownBars) return;
+  shownBars = text;
+  baking.publish(`${CONTRACT}/bars`, bars).catch(report);
+}
+
 const functions = [
   "followBall",
   "followPlayer",
@@ -69,7 +91,9 @@ baking.handle<Inputs["setTarget"]>(`${CONTRACT}/setTarget`, (input) => {
   baking.storage.set("target", input.source).catch(report);
 });
 
-baking.handle<{ key: string }>(`${CONTRACT}/pressKey`, ({ key }) => keys.press(key));
+baking.handle<{ key: string; source?: string }>(`${CONTRACT}/pressKey`, ({ key, source }) =>
+  (source === undefined ? keys : keysOn(source)).press(key),
+);
 
 for (const what of ["state", "timeline", "settings", "target"] as const) {
   await baking.publish(`${CONTRACT}/${what}`, values[what]());
@@ -81,6 +105,10 @@ baking.game.onState((state, source) => casts.update(state, source), {
 });
 baking.game.onEvent((event, source) => casts.event(event, source), { source: "all" });
 // Also sees that a replay is paused, which the game does not always say.
-setInterval(publishKeys, 1000 / STATES_PER_SECOND);
+setInterval(() => {
+  publishKeys();
+  publishBars();
+}, 1000 / STATES_PER_SECOND);
 publishKeys();
+publishBars();
 await baking.ready();
