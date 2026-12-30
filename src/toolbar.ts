@@ -24,6 +24,8 @@ const GROUPS = [
 ];
 const REPLAY_ONLY = ["back", "forward", "slower", "faster"];
 const CONFIRM_MS = 3000;
+/** Their words change, and the keys after them must not move. */
+const WIDTHS: Record<string, string> = { pause: "7.5em", hud: "9em" };
 
 export default function showBar({ host, baking, language }: Given): () => void {
   const words =
@@ -52,6 +54,7 @@ export default function showBar({ host, baking, language }: Given): () => void {
     for (const key of keys) {
       const button = document.createElement("button");
       button.hidden = true;
+      button.style.minWidth = WIDTHS[key] ?? "";
       button.onclick = () => void press(key);
       buttons.set(key, button);
       group.append(button);

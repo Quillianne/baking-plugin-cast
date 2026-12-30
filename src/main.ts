@@ -3,6 +3,7 @@ import { Casts } from "./casts.ts";
 import { CONTRACT, type Bars, type Inputs, type Settings } from "./contract.ts";
 import { CastKeys } from "./keys.ts";
 import { REPLAYS } from "./replays.ts";
+import { SteadyBar } from "./steady.ts";
 
 /** Enough to know where a replay is. The panel follows its match by itself. */
 const STATES_PER_SECOND = 10;
@@ -57,11 +58,15 @@ function keysOn(source: string): CastKeys {
   }
   return found;
 }
+const steady = new Map<string, SteadyBar>();
 let shownBars = "";
 function publishBars(): void {
   const bars: Bars = {};
   for (const { source } of casts.target.pcs) {
-    bars[source] = { replay: casts.on(source).state.replay, keys: keysOn(source).looks() };
+    const { state, match } = casts.on(source);
+    let bar = steady.get(source);
+    if (!bar) steady.set(source, (bar = new SteadyBar()));
+    bars[source] = bar.see({ replay: state.replay, keys: keysOn(source).looks() }, match, Date.now());
   }
   const text = JSON.stringify(bars);
   if (text === shownBars) return;
