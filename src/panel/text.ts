@@ -3,7 +3,39 @@
 import type { Moment } from "../contract.ts";
 import type { Problem } from "../replays.ts";
 
-type Told = Pick<Moment, "kind" | "player" | "other" | "epic">;
+type Told = Pick<Moment, "kind" | "player" | "other" | "epic" | "before" | "after">;
+type Kind = Exclude<Moment["kind"], "mark">;
+type Counts = Record<Kind, [one: string, several: string]>;
+
+/** Such as `, after a save and 2 crossbars`. */
+function listed(word: string, found: Kind[] | undefined, counts: Counts, and: string): string {
+  // The game does not say what a highlight was.
+  const kinds = [...new Set(found)].filter((kind) => kind !== "highlight");
+  const parts = kinds.map((kind) => {
+    const count = found?.filter((other) => other === kind).length ?? 0;
+    return count === 1 ? counts[kind][0] : `${count} ${counts[kind][1]}`;
+  });
+  const last = parts.pop();
+  if (!last) return "";
+  return `, ${word} ${parts.length ? `${parts.join(", ")} ${and} ` : ""}${last}`;
+}
+
+const enCounts: Counts = {
+  goal: ["a goal", "goals"],
+  save: ["a save", "saves"],
+  shot: ["a shot", "shots"],
+  crossbar: ["a crossbar", "crossbars"],
+  demolition: ["a demolition", "demolitions"],
+  highlight: ["a highlight", "highlights"],
+};
+const frCounts: Counts = {
+  goal: ["un but", "buts"],
+  save: ["un arrêt", "arrêts"],
+  shot: ["un tir", "tirs"],
+  crossbar: ["une barre", "barres"],
+  demolition: ["une démolition", "démolitions"],
+  highlight: ["un temps fort", "temps forts"],
+};
 
 const en = {
   camera: "Camera",
@@ -50,7 +82,14 @@ const en = {
     refused: (pc: string) => `${pc} does not share its replays yet.`,
     commands: (pc: string) => `${pc} takes no commands from here.`,
   } satisfies Record<Problem, (pc: string) => string>,
-  tell({ kind, player, other, epic }: Told): string {
+  tell(moment: Told): string {
+    return (
+      en.tellAlone(moment) +
+      listed("after", moment.before, enCounts, "and") +
+      listed("then", moment.after, enCounts, "and")
+    );
+  },
+  tellAlone({ kind, player, other, epic }: Told): string {
     const names = {
       goal: "Goal",
       save: epic ? "Epic save" : "Save",
@@ -121,7 +160,14 @@ const fr: typeof en = {
     refused: (pc) => `${pc} ne partage pas encore ses replays.`,
     commands: (pc) => `${pc} n’accepte pas les commandes d’ici.`,
   },
-  tell({ kind, player, other, epic }) {
+  tell(moment) {
+    return (
+      fr.tellAlone(moment) +
+      listed("après", moment.before, frCounts, "et") +
+      listed("puis", moment.after, frCounts, "et")
+    );
+  },
+  tellAlone({ kind, player, other, epic }) {
     const names = {
       goal: "But",
       save: epic ? "Arrêt épique" : "Arrêt",
