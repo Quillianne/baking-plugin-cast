@@ -123,4 +123,5 @@ shows what was last asked from here.
 
 ## Licence
 
-GPL-3.0-or-later, see [LICENSE](LICENSE).
+GPL-3.0-or-later, see [LICENSE](LICENSE). The page has the Barlow and Anton fonts, under
+the SIL Open Font License: see [`web/licenses`](web/licenses).

@@ -12,11 +12,12 @@ const logic = {
   target: "node22",
 };
 const panel = {
-  entryPoints: ["src/panel/panel.ts"],
-  outfile: "dist/web/panel.js",
+  entryPoints: { panel: "src/panel/panel.ts", style: "src/panel/style.css" },
+  outdir: "dist/web",
   bundle: true,
   format: "esm",
   target: "es2022",
+  loader: { ".woff2": "file", ".woff": "empty" },
   // The app gives pages its own copy of the SDK.
   alias: { "@bakingcore/sdk": "/sdk.js" },
   external: ["/sdk.js"],

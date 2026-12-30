@@ -1,6 +1,6 @@
 {
   "name": "baking-plugin-cast",
-  "version": "2.6.0",
+  "version": "2.7.0",
   "private": true,
   "description": "Camera, pause, HUD and replay controls for Rocket League casters",
   "license": "GPL-3.0-or-later",
@@ -15,6 +15,8 @@
     "test": "npm run build && node --test --test-force-exit \"test/*.test.ts\""
   },
   "devDependencies": {
+    "@fontsource/anton": "^6.0.2",
+    "@fontsource/barlow": "^6.0.2",
     "@types/node": "^22.20.8",
     "esbuild": "^0.28.2",
     "typescript": "^7.1.2"
