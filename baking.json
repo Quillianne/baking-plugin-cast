@@ -1,7 +1,7 @@
 {
   "id": "baking.cast",
   "name": "Cast",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "api": 2,
   "description": "Camera, pause, HUD and replay controls for casters.",
   "author": "Quillianne",
@@ -38,6 +38,7 @@
         "press": "baking.cast@2/pressKey",
         "keys": [
           { "id": "ball", "title": { "en": "Ball", "fr": "Balle" } },
+          { "id": "director", "title": { "en": "Director", "fr": "Réalisateur" } },
           { "id": "blue1", "title": { "en": "Player blue 1", "fr": "Joueur bleu 1" } },
           { "id": "blue2", "title": { "en": "Player blue 2", "fr": "Joueur bleu 2" } },
           { "id": "blue3", "title": { "en": "Player blue 3", "fr": "Joueur bleu 3" } },

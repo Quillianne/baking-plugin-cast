@@ -86,6 +86,8 @@ test("a spectator moves the camera, pauses, then opens a replay", options, async
   await ask(baking, "pressKey", { key: "pause", source: "local" });
   await lit(false);
   await assert.rejects(ask(baking, "pressKey", { key: "pause", source: "gone" }), /not linked/);
+  await ask(baking, "pressKey", { key: "director", source: "local" });
+  await inState(baking, (state) => state.view === "Camera_Director");
   await ask(baking, "setHud", { visible: false });
   await inState(baking, (state) => state.hud === false);
   await assert.rejects(ask(baking, "setSpeed", { speed: 2 }), /no replay is open/);

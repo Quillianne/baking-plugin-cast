@@ -51,6 +51,13 @@ export class CastKeys {
         ? { title: t("Resume", "Reprendre"), color: "#ffd166", lit: true }
         : { title: "Pause", disabled: !match },
       ball: { title: t("Ball", "Balle"), subtitle: CAMERA, disabled: !state.camera },
+      // The game does not say its view: this is the last request.
+      director: {
+        title: t("Director", "Réalisateur"),
+        subtitle: CAMERA,
+        lit: state.camera && state.view === "Camera_Director",
+        disabled: !state.camera,
+      },
       hud: {
         title: state.hud === false ? t("Show", "Afficher") : t("Hide", "Masquer"),
         subtitle: "HUD",
@@ -84,6 +91,8 @@ export class CastKeys {
         return cast.setPaused({ paused: !this.#isPaused() });
       case "ball":
         return cast.followBall();
+      case "director":
+        return cast.setView({ view: "Camera_Director" });
       case "hud":
         return cast.setHud({ visible: state.hud === false });
       case "back":

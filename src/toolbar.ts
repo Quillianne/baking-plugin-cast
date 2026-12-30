@@ -20,7 +20,7 @@ interface Given {
 
 const GROUPS = [
   ["pause", "back", "forward", "slower", "faster", "hud"],
-  ["ball", "blue1", "blue2", "blue3", "blue4", "orange1", "orange2", "orange3", "orange4"],
+  ["ball", "director", "blue1", "blue2", "blue3", "blue4", "orange1", "orange2", "orange3", "orange4"],
 ];
 const REPLAY_ONLY = ["back", "forward", "slower", "faster"];
 const CONFIRM_MS = 3000;

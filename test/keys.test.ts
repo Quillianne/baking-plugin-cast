@@ -62,6 +62,22 @@ test("a player sees the names, but cannot move the camera", async () => {
   await assert.rejects(keys.press("blue1"), /spectator/);
 });
 
+test("the director is lit until a player or the ball is followed", async () => {
+  const { keys, sent, show } = start();
+  await assert.rejects(keys.press("director"), /no match/);
+  show(match({ perspective: "player" }));
+  assert.equal(keys.looks().director?.disabled, true);
+  show(match());
+  await keys.press("director");
+  assert.deepEqual(sent, [{ Command: "ChangePOV", Data: { Perspective: "Camera_Director" } }]);
+  assert.equal(keys.looks().director?.lit, true);
+  await keys.press("blue1");
+  assert.equal(keys.looks().director?.lit, false);
+  await keys.press("director");
+  await keys.press("ball");
+  assert.equal(keys.looks().director?.lit, false);
+});
+
 test("one key pauses and resumes, also a replay whose pause was not announced", async () => {
   const { keys, sent, show, wait } = start();
   show(match());

@@ -58,6 +58,7 @@ With the Stream Deck plugin, these keys can be placed on the device:
 | Pause or resume | Shows what the next press does |
 | Show or hide the HUD | The game does not say whether it is shown: this is the last request |
 | Ball, blue 1 to 4, orange 1 to 4 | The name and the team color of the player who has this place, lit when the camera is on them. Dimmed while you play |
+| Director | The game chooses the cameras by itself. Lit when this was the last request |
 | Back, forward, slower, faster | In a replay |
 
 They act on the same PC as the panel. A single press pauses, unlike in the panel.
