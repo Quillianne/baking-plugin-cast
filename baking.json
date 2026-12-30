@@ -2,7 +2,7 @@
   "id": "baking.cast",
   "name": "Cast",
   "version": "2.1.0",
-  "api": 1,
+  "api": 2,
   "description": "Camera, pause, HUD and replay controls for casters.",
   "author": "Quillianne",
   "license": "GPL-3.0-or-later",
