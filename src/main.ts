@@ -33,6 +33,7 @@ const casts = new Casts(
     warn: (message) => baking.log.warn(message),
     read: (name, source) => baking.call(`${REPLAYS}/read`, { source, name }, { timeoutMs: 40_000 }),
     go: (to, source) => baking.call(`${REPLAYS}/go`, { source, ...to }),
+    startsOnMe: (source) => baking.call(`${REPLAYS}/startsOnMe`, { source }),
   },
   (await baking.storage.get<Partial<Settings>>("settings")) ?? {},
   await baking.storage.get<string>("target"),
@@ -109,8 +110,15 @@ baking.game.onState((state, source) => casts.update(state, source), {
   maxRate: STATES_PER_SECOND,
 });
 baking.game.onEvent((event, source) => casts.event(event, source), { source: "all" });
+baking.watch<{ source: string }>(`${REPLAYS}/shown`, ({ source }) => casts.show(source));
+const startedAt = Date.now();
+baking.watch<{ source: string; at: number } | null>(`${REPLAYS}/cameraPut`, (put) => {
+  // The last one may be from before this plugin started.
+  if (put && put.at >= startedAt) casts.cameraPut(put.source);
+});
 // Also sees that a replay is paused, which the game does not always say.
 setInterval(() => {
+  casts.tick();
   publishKeys();
   publishBars();
 }, 1000 / STATES_PER_SECOND);

@@ -73,7 +73,7 @@ export class CastKeys {
           const player = playerAt(match, team, place);
           if (!player) return [key, null];
           const color = match.teams.find(({ number }) => number === team)?.primaryColor;
-          const lit = state.camera && match.target?.shortcut === player.shortcut;
+          const lit = state.camera && (state.wanted ?? match.target?.shortcut) === player.shortcut;
           const subtitle = lit ? t("Camera here", "Caméra ici") : name;
           const look = { title: player.name || name, subtitle, lit, disabled: !state.camera };
           return [key, color === undefined ? look : { ...look, color }];

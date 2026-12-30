@@ -28,6 +28,7 @@ const pcs = find<HTMLSelectElement>("target");
 let state: CastState = {
   match: false,
   camera: false,
+  wanted: null,
   replay: false,
   hud: null,
   view: null,
@@ -144,7 +145,7 @@ function showPlayers(match: Match | null): void {
       );
       column.insertBefore(button, next ?? null);
     }
-    showPlayer(button, player, match?.target?.shortcut === player.shortcut);
+    showPlayer(button, player, (state.wanted ?? match?.target?.shortcut) === player.shortcut);
   }
   press(find("ball"), state.camera && match?.target === null);
 }

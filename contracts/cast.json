@@ -1,6 +1,6 @@
 {
   "name": "baking.cast",
-  "version": "2.2",
+  "version": "2.3",
   "description": "Drives the camera, the pause, the HUD and the replays of the game of one PC, the target. The game never answers: what is given here is what was asked for, and the camera or the HUD may since have been changed in the game itself.",
   "data": {
     "keys": {
@@ -36,12 +36,13 @@
       "properties": {
         "match": { "type": "boolean", "description": "A match or a replay is open, so it can be paused." },
         "camera": { "type": "boolean", "description": "The camera can be moved: this is a spectator or a replay." },
+        "wanted": { "type": ["integer", "null"], "description": "The shortcut of the player whom the camera is going to, until the game shows them." },
         "replay": { "type": "boolean", "description": "A saved replay is open." },
         "hud": { "type": ["boolean", "null"], "description": "Null until it is shown or hidden from here." },
         "view": { "type": ["string", "null"] },
         "speed": { "type": "number" }
       },
-      "required": ["match", "camera", "replay", "hud", "view", "speed"]
+      "required": ["match", "camera", "wanted", "replay", "hud", "view", "speed"]
     },
     "timeline": {
       "description": "The moments of the open replay, in order. Null when there is none.",

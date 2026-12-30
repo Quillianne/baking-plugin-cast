@@ -23,6 +23,7 @@ function start() {
     warn: () => {},
     read: async () => ({ value: null, problem: "offline" as const }),
     go: async () => {},
+    startsOnMe: async () => ({ value: null, problem: "offline" as const }),
   });
   let now = 0;
   const keys = new CastKeys(() => cast, () => now);

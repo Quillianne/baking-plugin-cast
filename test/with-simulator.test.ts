@@ -98,6 +98,7 @@ test("a spectator moves the camera, pauses, then opens a replay", options, async
     (timeline) => timeline?.seconds === 300,
   );
   assert.equal(timeline?.title, "Final");
+  await inState(baking, (state) => state.replay && state.view === "Camera_Director");
   await ask(baking, "setSpeed", { speed: 0 });
   await ask(baking, "goToMoment", { id: timeline.moments[0]?.id });
   // Five seconds before the goal.

@@ -12,7 +12,7 @@
     "controls": { "kind": "panel", "title": "Cast", "file": "index.html" }
   },
   "provides": ["contracts/cast.json"],
-  "uses": { "baking.replays": "1.1" },
+  "uses": { "baking.replays": "1.11" },
   "extends": [
     {
       "point": "baking.replays@1/toolbars",
