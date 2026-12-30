@@ -1,11 +1,15 @@
 /**
  * The bar of Cast at the top of the Analysis page of Replays. It has the keys of the
  * Stream Deck, which already say what each one can do now.
+ *
+ * It acts on the PC whose match or replay the page shows. The one chosen in the panel
+ * of Cast stays as it is.
  */
 
 import type { Baking } from "@bakingcore/sdk";
-import { CONTRACT, type CastState, type Target } from "./contract.ts";
+import { CONTRACT, type Bars, type Target } from "./contract.ts";
 import type { Look } from "./keys.ts";
+import { REPLAYS } from "./replays.ts";
 
 interface Given {
   host: HTMLElement;
@@ -24,11 +28,14 @@ const CONFIRM_MS = 3000;
 export default function showBar({ host, baking, language }: Given): () => void {
   const words =
     language === "fr"
-      ? { hud: "HUD", confirm: "Confirmer la pause", camera: "Caméra", pc: "Commande" }
-      : { hud: "HUD", confirm: "Confirm the pause", camera: "Camera", pc: "Controls" };
+      ? { hud: "HUD", confirm: "Confirmer la pause", camera: "Caméra", pc: "Commande", thisPc: "ce PC" }
+      : { hud: "HUD", confirm: "Confirm the pause", camera: "Camera", pc: "Controls", thisPc: "this PC" };
   const say = (text: Look["title"]) =>
     typeof text === "string" ? text : language === "fr" ? text.fr : text.en;
 
+  let bars: Bars = {};
+  let pcs: Target["pcs"] = [];
+  let source: string | null = null;
   let looks: Record<string, Look | null> = {};
   let replay = false;
   let confirming = 0;
@@ -55,6 +62,7 @@ export default function showBar({ host, baking, language }: Given): () => void {
   host.append(pc, problem);
 
   async function press(key: string): Promise<void> {
+    if (source === null) return;
     // Pausing a live match by mistake is seen by everyone, so it takes two presses.
     if (key === "pause" && !replay && !looks.pause?.lit && !confirming) {
       confirming = window.setTimeout(stopConfirming, CONFIRM_MS);
@@ -63,7 +71,7 @@ export default function showBar({ host, baking, language }: Given): () => void {
     }
     stopConfirming();
     try {
-      await baking.call(`${CONTRACT}/pressKey`, { key });
+      await baking.call(`${CONTRACT}/pressKey`, { key, source });
       problem.textContent = "";
     } catch (error) {
       problem.textContent = error instanceof Error ? error.message : String(error);
@@ -94,19 +102,31 @@ export default function showBar({ host, baking, language }: Given): () => void {
     }
   }
 
+  function update(): void {
+    const bar = source === null ? undefined : bars[source];
+    looks = bar?.keys ?? {};
+    replay = bar?.replay ?? false;
+    const name = pcs.find((other) => other.source === source)?.name || words.thisPc;
+    pc.textContent = bar && pcs.length > 1 ? `${words.pc} : ${name}` : "";
+    show();
+  }
+
   const stops = [
-    baking.watch<Record<string, Look | null>>(`${CONTRACT}/keys`, (next) => {
-      looks = next;
-      show();
+    baking.watch<Bars>(`${CONTRACT}/bars`, (next) => {
+      bars = next;
+      update();
     }),
-    baking.watch<CastState>(`${CONTRACT}/state`, (next) => {
-      replay = next.replay;
-      show();
+    baking.watch<Target>(`${CONTRACT}/target`, (next) => {
+      pcs = next.pcs;
+      update();
     }),
-    // It may not be the PC whose match the page shows.
-    baking.watch<Target>(`${CONTRACT}/target`, ({ source, pcs }) => {
-      const name = pcs.find((other) => other.source === source)?.name;
-      pc.textContent = name ? `${words.pc} : ${name}` : "";
+    baking.watch<{ source: string }>(`${REPLAYS}/shown`, (next) => {
+      if (next.source === source) return;
+      source = next.source;
+      problem.textContent = "";
+      // The first press was about the other PC.
+      stopConfirming();
+      update();
     }),
   ];
   return () => {
