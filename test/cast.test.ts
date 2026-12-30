@@ -208,14 +208,14 @@ test("remembers the goals it sees when the file is not found", async () => {
   assert.equal(cast.timeline, null);
 });
 
-const moment = { player: "Brioche", team: 0, other: null, epic: false };
+const moment = { id: 0, player: "Brioche", team: 0, other: null, epic: false };
 const final: ReplayAnalysis = {
   title: "Final",
   seconds: 300,
   framesPerSecond: 30,
   events: [
     { ...moment, kind: "save", seconds: 30, other: "Bagel", epic: true },
-    { ...moment, kind: "goal", seconds: 50 },
+    { ...moment, id: 1, kind: "goal", seconds: 50 },
   ],
 };
 
@@ -246,6 +246,24 @@ test("takes the moments and the length from the Replays plugin", async () => {
   broken.yes = true;
   await cast.goToMoment({ id: moments[2]?.id ?? -1 });
   assert.deepEqual(sent, [{ Command: "SeekReplay", Data: { Frame: 1350 } }]);
+});
+
+test("goes to an attack once, from where it began", async () => {
+  const value: ReplayAnalysis = {
+    ...final,
+    events: [
+      { ...moment, id: 0, kind: "crossbar", player: "Éclair", seconds: 48 },
+      { ...moment, id: 1, kind: "goal", seconds: 50 },
+    ],
+    moments: [{ start: 48, main: 1, events: [0, 1] }],
+  };
+  const { cast, gone, show } = start({}, async () => ({ value, problem: null }));
+  show(replay(0, "final"));
+  await setImmediate();
+  const [goal, ...others] = cast.timeline?.moments ?? [];
+  assert.deepEqual([goal?.kind, goal?.seconds, goal?.before, goal?.after, others], ["goal", 50, ["crossbar"], [], []]);
+  await cast.goToMoment({ id: goal?.id ?? -1 });
+  assert.deepEqual(gone, [{ seconds: 43, player: "Brioche", team: 0 }]);
 });
 
 test("asks again until the other PC accepts, and no longer than the replay", async (context) => {
