@@ -1,6 +1,6 @@
 {
   "name": "baking-plugin-cast",
-  "version": "2.7.1",
+  "version": "2.8.0",
   "private": true,
   "description": "Camera, pause, HUD and replay controls for Rocket League casters",
   "license": "GPL-3.0-or-later",
