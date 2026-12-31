@@ -1,7 +1,8 @@
-/** The words of the panel, in the language of the computer. */
+/** The words of the panel, in the language of the app. */
 
 import type { Moment } from "../contract.ts";
 import type { Problem } from "../replays.ts";
+import type { Place } from "./place.ts";
 
 type Told = Pick<Moment, "kind" | "player" | "other" | "epic" | "before" | "after">;
 type Kind = Exclude<Moment["kind"], "mark">;
@@ -62,12 +63,15 @@ const en = {
   noReplay: "No replay found. The game only creates files for the replays you save.",
   search: "Search by name",
   remove: "Remove this mark",
-  noGame: "Rocket League is not connected",
-  noMatch: "No match",
-  watching: "Spectating",
-  playing: "Playing",
-  inReplay: "Watching a replay",
-  open: "Match open",
+  places: {
+    noGame: "Game not connected",
+    noMatch: "No match",
+    spectator: "Spectating",
+    player: "Playing",
+    replay: "Replay",
+    unknown: "Match open",
+  } satisfies Record<Place["kind"], string>,
+  ended: "Match over",
   paused: "Paused",
   cameraNote: "The camera only moves for a spectator or in a replay.",
   replayNote: "Open a replay to move through it and slow it down.",
@@ -140,12 +144,15 @@ const fr: typeof en = {
   noReplay: "Aucun replay trouvé. Le jeu crée un fichier seulement pour les replays enregistrés.",
   search: "Chercher par nom",
   remove: "Retirer ce repère",
-  noGame: "Rocket League n’est pas connecté",
-  noMatch: "Aucun match",
-  watching: "En spectateur",
-  playing: "En jeu",
-  inReplay: "Dans un replay",
-  open: "Match ouvert",
+  places: {
+    noGame: "Jeu non connecté",
+    noMatch: "Aucun match",
+    spectator: "Spectateur",
+    player: "En jeu",
+    replay: "Replay",
+    unknown: "Match ouvert",
+  },
+  ended: "Match terminé",
   paused: "En pause",
   cameraNote: "La caméra se déplace seulement en spectateur ou dans un replay.",
   replayNote: "Ouvrir un replay permet de s’y déplacer et de le ralentir.",
@@ -193,11 +200,13 @@ const fr: typeof en = {
   },
 };
 
-const french = navigator.language.toLowerCase().startsWith("fr");
-export const text = french ? fr : en;
+/** The app gives its own language, which is not always the one of the computer. */
+const asked = new URLSearchParams(location.search).get("language") ?? navigator.language;
+export const language = asked.toLowerCase().startsWith("fr") ? "fr" : "en";
+export const text = language === "fr" ? fr : en;
 
 export function translatePage(): void {
-  document.documentElement.lang = french ? "fr" : "en";
+  document.documentElement.lang = language;
   for (const element of document.querySelectorAll<HTMLElement>("[data-text]")) {
     const value = text[element.dataset.text as keyof typeof en];
     if (typeof value === "string") {

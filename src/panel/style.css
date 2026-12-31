@@ -77,20 +77,6 @@ button[aria-pressed="true"]:hover:not(:disabled) {
   color: var(--on-chosen);
 }
 
-select {
-  min-height: 30px;
-  max-width: 100%;
-  padding: 0 28px 0 10px;
-  border: 0;
-  appearance: none;
-  background: var(--button)
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23998c80' stroke-width='2'%3E%3Cpath d='m2 4 4 4 4-4'/%3E%3C/svg%3E")
-    no-repeat right 9px center;
-  font-size: 13px;
-  font-weight: 500;
-  text-overflow: ellipsis;
-}
-
 input:not([type="checkbox"], [type="range"], [type="file"]),
 textarea {
   min-height: 30px;
@@ -191,10 +177,73 @@ label {
   font-weight: 600;
 }
 
-#target-label {
+/* Choice of the PC */
+
+#pcs {
   display: grid;
-  gap: 4px;
-  padding: 12px 16px;
+  padding-bottom: 8px;
+}
+
+#pcs-title {
+  padding: 9px 16px 5px;
+  font-size: 13px;
+}
+
+.pc {
+  display: grid;
+  gap: 0;
+  align-content: start;
+  justify-content: stretch;
+  /* The same with and without a match, so that the others stay in place. */
+  height: 80px;
+  padding: 7px 16px;
+  background: none;
+  text-align: left;
+}
+
+/* The score changes under the mouse, which must not lose the click. */
+.pc * {
+  pointer-events: none;
+}
+
+.pc strong,
+.pc .doing {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pc strong {
+  font-size: 14px;
+}
+
+.pc .doing {
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+.mini {
+  display: grid;
+  grid-template-columns: 30px 1fr 30px;
+  margin-top: 5px;
+  font: 400 14px/22px var(--title);
+  text-align: center;
+}
+
+.mini .side {
+  background: var(--blue);
+  color: var(--paper);
+}
+
+.mini .side:last-child {
+  background: var(--orange);
+  color: var(--ink);
+}
+
+.mini .time {
+  background: var(--surface);
+  color: var(--text);
 }
 
 /* The parts of the page */
@@ -489,6 +538,14 @@ dialog::backdrop {
     position: static;
     width: auto;
     height: auto;
+  }
+
+  #pcs {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+
+  #pcs-title {
+    grid-column: 1 / -1;
   }
 
   #score {
