@@ -31,7 +31,7 @@ const enCounts: Counts = {
 const frCounts: Counts = {
   goal: ["un but", "buts"],
   save: ["un arrêt", "arrêts"],
-  shot: ["un tir", "tirs"],
+  shot: ["un tir cadré", "tirs cadrés"],
   crossbar: ["une barre", "barres"],
   demolition: ["une démolition", "démolitions"],
   highlight: ["un temps fort", "temps forts"],
@@ -171,7 +171,7 @@ const fr: typeof en = {
     const names = {
       goal: "But",
       save: epic ? "Sauvetage miraculeux" : "Arrêt",
-      shot: "Tir",
+      shot: "Tir cadré",
       crossbar: "Barre",
       demolition: "Démolition",
       highlight: "Temps fort",
