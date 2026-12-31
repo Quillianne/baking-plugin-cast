@@ -4,6 +4,7 @@ import {
   SKIP_SECONDS,
   SPEEDS,
   nextSpeed,
+  type Bars,
   type CastState,
   type Inputs,
   type Moment,
@@ -13,6 +14,7 @@ import {
 } from "../contract.ts";
 import { clockAt, clockText } from "../clock.ts";
 import { REPLAYS, type Answer, type Problem, type ReplayInfo } from "../replays.ts";
+import { placeOf } from "./place.ts";
 import { Stillness } from "./still.ts";
 import { teamColors } from "./teams.ts";
 import { language, text, translatePage } from "./text.ts";
@@ -23,10 +25,17 @@ const PROBLEM_MS = 6000;
 translatePage();
 const baking = await connect();
 
-let game: GameState | null = null;
-/** The PC that the commands go to. */
-let target = "local";
-const pcs = find<HTMLSelectElement>("target");
+/** The game of each PC. */
+const games = new Map<string, GameState>();
+/** Tells for each PC whether its replay is paused. */
+const stills = new Map<string, Stillness>();
+/** Which PCs are in a replay, as the plugin knows it. */
+let bars: Bars = {};
+/** The PC that the commands go to, whichever match the app shows. */
+let target: string | null = null;
+let pcs: Target["pcs"] = [];
+/** The game of that PC. */
+let game: GameState | undefined;
 let state: CastState = {
   match: false,
   camera: false,
@@ -86,16 +95,85 @@ function showProblem(problem: string): void {
   problemTimer = window.setTimeout(() => (find("problem").textContent = ""), PROBLEM_MS);
 }
 
-// Score and situation
+// What a PC is doing
 
-function situation(match: Match | null, paused: boolean): string {
-  if (game?.connection !== "connected") return text.noGame;
-  if (!match) return text.noMatch;
-  const place = state.replay
-    ? text.inReplay
-    : { spectator: text.watching, player: text.playing, unknown: text.open }[match.perspective];
-  return paused ? `${place} · ${text.paused}` : place;
+function isReplay(source: string): boolean {
+  return source === target ? state.replay : (bars[source]?.replay ?? false);
 }
+
+function situation(source: string): string {
+  const { kind, who, ball, paused, ended } = placeOf(
+    games.get(source),
+    isReplay(source),
+    isPaused(source),
+  );
+  const place = ended ? text.ended : text.places[kind];
+  const more = paused ? text.paused : ended ? null : ball ? text.ball : who;
+  return more ? `${place} · ${more}` : place;
+}
+
+// Choice of the PC
+
+const cards = new Map<string, HTMLButtonElement>();
+
+function nameOf(source: string): string {
+  if (source === "local") return text.thisPc;
+  return pcs.find((pc) => pc.source === source)?.name || text.otherPc;
+}
+
+/** Kept from one state to the next, like the players, so that a click is never lost. */
+function showCards(): void {
+  const list = find("pcs");
+  list.hidden = pcs.length < 2;
+  // The card of the controlled PC says it already.
+  find("situation").hidden = pcs.length > 1;
+  for (const [source, card] of cards) {
+    if (!pcs.some((pc) => pc.source === source)) {
+      card.remove();
+      cards.delete(source);
+    }
+  }
+  for (const [index, { source }] of pcs.entries()) {
+    const card = cards.get(source) ?? addCard(source);
+    // The title of the list comes first.
+    if (list.children[index + 1] !== card) list.insertBefore(card, list.children[index + 1] ?? null);
+    showCard(card, source);
+  }
+}
+
+function addCard(source: string): HTMLButtonElement {
+  const card = create("button", "pc");
+  const score = create("span", "mini");
+  score.append(create("span", "side"), create("span", "time"), create("span", "side"));
+  card.append(create("strong"), create("span", "doing"), score);
+  card.onclick = () => source !== target && call("setTarget", { source });
+  cards.set(source, card);
+  return card;
+}
+
+function showCard(card: HTMLButtonElement, source: string): void {
+  press(card, source === target);
+  const [name, doing, score] = card.children as unknown as HTMLElement[];
+  if (!name || !doing || !score) return;
+  say(name, nameOf(source));
+  say(doing, situation(source));
+  card.title = `${name.textContent}\n${doing.textContent}`;
+  const match = games.get(source)?.match;
+  score.hidden = !match;
+  if (!match) return;
+  const [blue, time, orange] = score.children as unknown as HTMLElement[];
+  for (const [number, side] of [blue, orange].entries()) {
+    const team = match.teams.find((team) => team.number === number);
+    if (!side) continue;
+    say(side, String(team?.score ?? 0));
+    const colors = team?.primaryColor ? teamColors(team.primaryColor) : null;
+    side.style.background = colors?.ground ?? "";
+    side.style.color = colors?.text ?? "";
+  }
+  if (time) say(time, clockText(match.clock.seconds, match.clock.overtime));
+}
+
+// Score
 
 function showScore(match: Match | null): void {
   find("score").hidden = !match;
@@ -210,10 +288,10 @@ function resume(): void {
   void call("setPaused", { paused: false });
 }
 
-const still = new Stillness();
-
-function isPaused(): boolean {
-  return still.isPaused(game?.match?.paused ?? false, performance.now());
+function isPaused(source = target): boolean {
+  if (source === null) return false;
+  const paused = games.get(source)?.match?.paused ?? false;
+  return stills.get(source)?.isPaused(paused, performance.now()) ?? paused;
 }
 
 /** Both are always offered, since the game does not always say that it is paused. */
@@ -225,7 +303,7 @@ function showPause(): void {
   say(button, confirming ? text.confirmPause : text.pause);
   press(button, state.match && paused);
   find<HTMLButtonElement>("resume").disabled = !state.match;
-  find("situation").textContent = situation(game?.match ?? null, paused);
+  say(find("situation"), situation(target ?? "local"));
 }
 
 // A replay that stands still sends nothing new.
@@ -388,8 +466,7 @@ async function ask<T>(name: string, input: object): Promise<Answer<T> | string> 
 }
 
 function explain(problem: Problem): string {
-  const pc = pcs.selectedOptions[0]?.textContent ?? text.otherPc;
-  return text.problems[problem](pc);
+  return text.problems[problem](nameOf(target ?? "local"));
 }
 
 async function listReplays(): Promise<void> {
@@ -465,7 +542,7 @@ const keys: Record<string, () => unknown> = {
 
 addEventListener("keydown", (event) => {
   const target = event.target as HTMLElement;
-  const typing = target.matches("input:not([type=checkbox]), select");
+  const typing = target.matches("input:not([type=checkbox])");
   const pressing = event.key === " " && target.matches("button, input");
   if (typing || pressing || picker.open || event.ctrlKey || event.altKey || event.metaKey) {
     return;
@@ -491,8 +568,13 @@ addEventListener("click", (event) => {
 
 function show(): void {
   const match = game?.match ?? null;
-  const position = state.replay ? match?.replayPosition : null;
-  still.see(position?.frame ?? position?.seconds ?? null, performance.now());
+  for (const { source } of pcs) {
+    const position = isReplay(source) ? games.get(source)?.match?.replayPosition : null;
+    let still = stills.get(source);
+    if (!still) stills.set(source, (still = new Stillness()));
+    still.see(position?.frame ?? position?.seconds ?? null, performance.now());
+  }
+  showCards();
   showScore(match);
   showPlayers(match);
   showPause();
@@ -539,46 +621,33 @@ baking.watch<Settings>(`${CONTRACT}/settings`, (settings) => {
   find<HTMLInputElement>("auto-hud").checked = hideHud;
   find<HTMLInputElement>("lead").value = String(leadSeconds);
 });
-// The game of the PC that the commands go to, whichever match the app shows.
-let stopFollowing: (() => void) | undefined;
-
-baking.watch<Target>(`${CONTRACT}/target`, (next) => {
-  pcs.replaceChildren(
-    ...next.pcs.map(({ source, name }) => {
-      const option = create("option", "", source === "local" ? text.thisPc : name || text.otherPc);
-      option.value = source;
-      return option;
-    }),
-  );
-  pcs.value = next.source;
-  find("target-label").hidden = next.pcs.length < 2;
-  if (stopFollowing && next.source === target) return;
-
-  target = next.source;
-  // What was about to be done was meant for the other game.
-  stopConfirming();
-  picker.close();
-  game = null;
-  for (const name of ["--team-0", "--team-1", "--on-team-0", "--on-team-1"]) {
-    document.documentElement.style.removeProperty(name);
-  }
-  furthest = 0;
-  // Those of the other game leave at once.
-  for (const button of players.values()) button.remove();
-  players.clear();
+baking.watch<Bars>(`${CONTRACT}/bars`, (next) => {
+  bars = next;
   show();
-  stopFollowing?.();
-  stopFollowing = baking.game.onState(
-    (state) => {
-      game = state;
-      show();
-    },
-    { source: target, maxRate: 10 },
-  );
 });
-pcs.onchange = async () => {
-  await call("setTarget", { source: pcs.value });
-  // Refused: the previous one stays.
-  pcs.value = target;
-  pcs.blur();
-};
+baking.watch<Target>(`${CONTRACT}/target`, (next) => {
+  pcs = next.pcs;
+  if (next.source !== target) {
+    target = next.source;
+    // What was about to be done was meant for the other game.
+    stopConfirming();
+    picker.close();
+    for (const name of ["--team-0", "--team-1", "--on-team-0", "--on-team-1"]) {
+      document.documentElement.style.removeProperty(name);
+    }
+    furthest = 0;
+    // Those of the other game leave at once.
+    for (const button of players.values()) button.remove();
+    players.clear();
+  }
+  game = games.get(target);
+  show();
+});
+baking.game.onState(
+  (state, source) => {
+    games.set(source, state);
+    if (source === target) game = state;
+    show();
+  },
+  { source: "all", maxRate: 10 },
+);

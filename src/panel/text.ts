@@ -2,6 +2,7 @@
 
 import type { Moment } from "../contract.ts";
 import type { Problem } from "../replays.ts";
+import type { Place } from "./place.ts";
 
 type Told = Pick<Moment, "kind" | "player" | "other" | "epic" | "before" | "after">;
 type Kind = Exclude<Moment["kind"], "mark">;
@@ -62,12 +63,15 @@ const en = {
   noReplay: "No replay found. The game only creates files for the replays you save.",
   search: "Search by name",
   remove: "Remove this mark",
-  noGame: "Rocket League is not connected",
-  noMatch: "No match",
-  watching: "Spectating",
-  playing: "Playing",
-  inReplay: "Watching a replay",
-  open: "Match open",
+  places: {
+    noGame: "Game not connected",
+    noMatch: "No match",
+    spectator: "Spectating",
+    player: "Playing",
+    replay: "Replay",
+    unknown: "Match open",
+  } satisfies Record<Place["kind"], string>,
+  ended: "Match over",
   paused: "Paused",
   cameraNote: "The camera only moves for a spectator or in a replay.",
   replayNote: "Open a replay to move through it and slow it down.",
@@ -140,12 +144,15 @@ const fr: typeof en = {
   noReplay: "Aucun replay trouvé. Le jeu crée un fichier seulement pour les replays enregistrés.",
   search: "Chercher par nom",
   remove: "Retirer ce repère",
-  noGame: "Rocket League n’est pas connecté",
-  noMatch: "Aucun match",
-  watching: "En spectateur",
-  playing: "En jeu",
-  inReplay: "Dans un replay",
-  open: "Match ouvert",
+  places: {
+    noGame: "Jeu non connecté",
+    noMatch: "Aucun match",
+    spectator: "Spectateur",
+    player: "En jeu",
+    replay: "Replay",
+    unknown: "Match ouvert",
+  },
+  ended: "Match terminé",
   paused: "En pause",
   cameraNote: "La caméra se déplace seulement en spectateur ou dans un replay.",
   replayNote: "Ouvrir un replay permet de s’y déplacer et de le ralentir.",
