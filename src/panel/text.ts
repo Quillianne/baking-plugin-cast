@@ -179,7 +179,7 @@ const fr: typeof en = {
     };
     const by = player ? `${names[kind]} de ${player}` : names[kind];
     if (!other) return by;
-    if (kind === "goal") return `${by}, passe de ${other}`;
+    if (kind === "goal") return `${by}, passe décisive de ${other}`;
     if (kind === "save") return `${by} sur un tir de ${other}`;
     return player ? `${player} a démoli ${other}` : `${other} a été démoli`;
   },
