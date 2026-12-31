@@ -31,7 +31,7 @@ const enCounts: Counts = {
 const frCounts: Counts = {
   goal: ["un but", "buts"],
   save: ["un arrêt", "arrêts"],
-  shot: ["un tir", "tirs"],
+  shot: ["un tir cadré", "tirs cadrés"],
   crossbar: ["une barre", "barres"],
   demolition: ["une démolition", "démolitions"],
   highlight: ["un temps fort", "temps forts"],
@@ -170,8 +170,8 @@ const fr: typeof en = {
   tellAlone({ kind, player, other, epic }) {
     const names = {
       goal: "But",
-      save: epic ? "Arrêt épique" : "Arrêt",
-      shot: "Tir",
+      save: epic ? "Sauvetage miraculeux" : "Arrêt",
+      shot: "Tir cadré",
       crossbar: "Barre",
       demolition: "Démolition",
       highlight: "Temps fort",
@@ -179,7 +179,7 @@ const fr: typeof en = {
     };
     const by = player ? `${names[kind]} de ${player}` : names[kind];
     if (!other) return by;
-    if (kind === "goal") return `${by}, passe de ${other}`;
+    if (kind === "goal") return `${by}, passe décisive de ${other}`;
     if (kind === "save") return `${by} sur un tir de ${other}`;
     return player ? `${player} a démoli ${other}` : `${other} a été démoli`;
   },
