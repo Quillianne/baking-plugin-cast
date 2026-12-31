@@ -30,8 +30,9 @@ the HUD and the replays, through the game's official
   replay.
 - **A player that you choose while the game opens the replay again** is followed as soon
   as it is there.
-- **With several PCs linked**, the panel shows which one it controls, and lets you
-  change it. This does not follow the main match of the app, so that a pause never
+- **With several PCs linked**, the panel has a card for each one: click on it to control
+  that PC. The card says what is on it: a match with its score and its clock, a replay,
+  who plays there or whom the camera is on. This choice does not follow the main match of the app, so that a pause never
   goes to the wrong game.
 - **The HUD can hide by itself** at each match, never while you play.
 
