@@ -15,7 +15,7 @@ import { clockAt, clockText } from "../clock.ts";
 import { REPLAYS, type Answer, type Problem, type ReplayInfo } from "../replays.ts";
 import { Stillness } from "./still.ts";
 import { teamColors } from "./teams.ts";
-import { text, translatePage } from "./text.ts";
+import { language, text, translatePage } from "./text.ts";
 
 const CONFIRM_MS = 3000;
 const PROBLEM_MS = 6000;
@@ -351,7 +351,7 @@ slider.onchange = async () => {
 };
 
 const speeds = SPEEDS.map((speed) => {
-  const button = create("button", "", `${speed.toLocaleString()}×`);
+  const button = create("button", "", `${speed.toLocaleString(language)}×`);
   button.onclick = () => call("setSpeed", { speed });
   find("speeds").append(button);
   return { speed, button };
@@ -408,7 +408,7 @@ function showChoices(): void {
     .filter(({ title, name }) => (title ?? name).toLowerCase().includes(wanted))
     .map(({ name, title, savedAt, score }) => {
       const button = create("button");
-      const when = new Date(savedAt).toLocaleString(undefined, {
+      const when = new Date(savedAt).toLocaleString(language, {
         dateStyle: "medium",
         timeStyle: "short",
       });

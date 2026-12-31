@@ -1,4 +1,4 @@
-/** The words of the panel, in the language of the computer. */
+/** The words of the panel, in the language of the app. */
 
 import type { Moment } from "../contract.ts";
 import type { Problem } from "../replays.ts";
@@ -193,11 +193,13 @@ const fr: typeof en = {
   },
 };
 
-const french = navigator.language.toLowerCase().startsWith("fr");
-export const text = french ? fr : en;
+/** The app gives its own language, which is not always the one of the computer. */
+const asked = new URLSearchParams(location.search).get("language") ?? navigator.language;
+export const language = asked.toLowerCase().startsWith("fr") ? "fr" : "en";
+export const text = language === "fr" ? fr : en;
 
 export function translatePage(): void {
-  document.documentElement.lang = french ? "fr" : "en";
+  document.documentElement.lang = language;
   for (const element of document.querySelectorAll<HTMLElement>("[data-text]")) {
     const value = text[element.dataset.text as keyof typeof en];
     if (typeof value === "string") {
