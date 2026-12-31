@@ -170,7 +170,7 @@ const fr: typeof en = {
   tellAlone({ kind, player, other, epic }) {
     const names = {
       goal: "But",
-      save: epic ? "Arrêt épique" : "Arrêt",
+      save: epic ? "Sauvetage miraculeux" : "Arrêt",
       shot: "Tir",
       crossbar: "Barre",
       demolition: "Démolition",
